@@ -1,12 +1,14 @@
-"""Document processing for the swappable RAG chatbot ingestion pipeline.
+"""Document processing for the swappable RAG chatbot engine.
 
-Business-agnostic: loads supported documents from a folder, cleans the text,
-splits it into overlapping chunks, and attaches stable metadata to every
-chunk. The result is consumed by the standalone ingestion command (embeddings
+Business-agnostic: loads supported documents from a folder (recursively),
+parses and strips YAML frontmatter, cleans the text, splits it into
+overlapping chunks, and attaches stable metadata to every chunk.
+The result is consumed by the standalone ingestion command (embeddings
 and Qdrant storage are later pipeline stages).
 
-No external dependencies: only the Python standard library is used, so this
-component runs in any Python environment and is easy to audit.
+YAML frontmatter parsing uses PyYAML; everything else uses only the Python
+standard library, so this component runs in any Python environment and is
+easy to audit.
 """
 
 from __future__ import annotations
@@ -18,11 +20,45 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+from datetime import date, datetime
+
+import yaml
 
 SUPPORTED_EXTENSIONS = {".txt", ".md"}
 
 DEFAULT_CHUNK_SIZE = 500
 DEFAULT_CHUNK_OVERLAP = 50
+
+
+class FrontmatterError(ValueError):
+    """Raised for malformed or unsafe YAML frontmatter."""
+
+    def __init__(self, filename: str, reason: str) -> None:
+        self.filename = filename
+        self.reason = reason
+        super().__init__(f"Frontmatter error in {filename}: {reason}")
+
+
+class BusinessIDMismatchError(ValueError):
+    """Raised when frontmatter business_id doesn't match the ingestion target."""
+
+    def __init__(self, filename: str, frontmatter_id: str, expected_id: str) -> None:
+        self.filename = filename
+        self.frontmatter_id = frontmatter_id
+        self.expected_id = expected_id
+        super().__init__(
+            f"Business ID mismatch in {filename}: "
+            f"frontmatter declares {frontmatter_id!r}, expected {expected_id!r}"
+        )
+
+
+class InactiveDocumentError(Exception):
+    """Raised when a document's status is not active."""
+
+    def __init__(self, status: str) -> None:
+        self.status = status
+        super().__init__(f"Inactive document (status: {status})")
 
 
 @dataclass(frozen=True)
@@ -39,10 +75,16 @@ class DocumentChunk:
     source_title: str
     chunk_index: int
     source_id: str
+    document_id: str | None = None
+    document_type: str | None = None
+    category: str | None = None
+    status: str | None = None
+    last_updated: str | None = None
+    source_documents: list[str] | None = None
 
 
 def discover_files(folder_path: str | Path) -> list[Path]:
-    """Return sorted supported files in a folder (non-recursive).
+    """Return sorted supported files in a folder (recursive).
 
     Raises FileNotFoundError / NotADirectoryError for invalid input so the
     caller can validate the folder before processing.
@@ -54,13 +96,55 @@ def discover_files(folder_path: str | Path) -> list[Path]:
         raise NotADirectoryError(f"Not a directory: {folder}")
     return sorted(
         path
-        for path in folder.iterdir()
+        for path in folder.rglob("*")
         if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS
     )
 
 
+def extract_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
+    """Extract YAML frontmatter from the top of a document.
+
+    Returns ``(frontmatter_dict, body_without_frontmatter)``.
+    If no frontmatter is present, returns ``(None, full_text)``.
+
+    Raises :class:`FrontmatterError` for missing closing delimiters,
+    invalid YAML, or a non-mapping YAML value.
+    """
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return None, text
+
+    # Find the closing frontmatter delimiter.
+    closing_index: int | None = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            closing_index = i
+            break
+
+    if closing_index is None:
+        raise FrontmatterError("", "Missing closing frontmatter delimiter (---)")
+
+    yaml_text = "\n".join(lines[1:closing_index])
+    body = "\n".join(lines[closing_index + 1 :])
+
+    try:
+        parsed = yaml.safe_load(yaml_text)
+    except yaml.YAMLError as exc:
+        raise FrontmatterError("", f"Invalid YAML in frontmatter: {exc}") from exc
+
+    if parsed is None:
+        # Empty frontmatter (---\n---\n).
+        return None, body
+
+    if not isinstance(parsed, dict):
+        raise FrontmatterError("", "Frontmatter must be a YAML mapping (key-value pairs)")
+
+    return parsed, body
+
+
 def _extract_title(path: Path, text: str) -> str:
-    """Human-readable source title: first Markdown H1, else the filename stem."""
+    """Human-readable source title: looks for the first Markdown H1, else the
+    filename stem. Callers prefer frontmatter ``title`` when present."""
     if path.suffix.lower() == ".md":
         match = re.match(r"^#\s+(.+)$", text.strip(), flags=re.MULTILINE)
         if match:
@@ -151,6 +235,15 @@ def split_text(
     return chunks
 
 
+def _normalize_scalar(value: Any) -> Any:
+    """Convert YAML-parsed date/datetime to ISO strings for payload safety."""
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
 def _source_id(business_id: str, relative_path: str) -> str:
     """Stable, deterministic document identifier derived from business ID and path."""
     return hashlib.sha256(f"{business_id}:{relative_path}".encode("utf-8")).hexdigest()
@@ -163,22 +256,63 @@ def process_file(
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     chunk_overlap: int = DEFAULT_CHUNK_OVERLAP,
 ) -> list[DocumentChunk]:
-    """Load, clean, and chunk one file and attach metadata to every chunk."""
+    """Load, clean, and chunk one file and attach metadata to every chunk.
+
+    Reads the file once, parses and strips YAML frontmatter, then chunks
+    the body text. Frontmatter metadata (document_id, document_type,
+    category, status, last_updated, source_documents) is preserved on each
+    chunk when present.
+
+    Raises:
+        FrontmatterError: if the frontmatter is malformed.
+        BusinessIDMismatchError: if frontmatter business_id disagrees with
+            the ingestion target business_id.
+        InactiveDocumentError: if the document status is not active.
+    """
     if relative_path is None:
         relative_path = path.name
     text = path.read_text(encoding="utf-8")
-    title = _extract_title(path, text)
-    cleaned = clean_text(text)
+    try:
+        frontmatter, body = extract_frontmatter(text)
+    except FrontmatterError as exc:
+        raise FrontmatterError(relative_path, exc.reason) from exc
+
+    # Business ID safety: frontmatter-declared business_id must match target.
+    fm_business_id = frontmatter.get("business_id") if frontmatter else None
+    if fm_business_id is not None and fm_business_id != business_id:
+        raise BusinessIDMismatchError(relative_path, str(fm_business_id), business_id)
+
+    # Status filtering: skip documents whose status is not active.
+    status = frontmatter.get("status") if frontmatter else None
+    if status is not None and status != "active":
+        raise InactiveDocumentError(str(status))
+
+    # Source title: frontmatter title > H1 > filename stem.
+    title = frontmatter.get("title") if frontmatter else None
+    if title:
+        source_title = str(title).strip()
+    else:
+        source_title = _extract_title(path, body)
+
+    # Clean and chunk the body only; frontmatter never enters embedded text.
+    cleaned = clean_text(body)
     chunks = split_text(cleaned, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
     source_id = _source_id(business_id, relative_path)
+
     return [
         DocumentChunk(
             content=chunk,
             business_id=business_id,
             source_filename=path.name,
-            source_title=title,
+            source_title=source_title,
             chunk_index=index,
             source_id=source_id,
+            document_id=frontmatter.get("document_id") if frontmatter else None,
+            document_type=frontmatter.get("document_type") if frontmatter else None,
+            category=frontmatter.get("category") if frontmatter else None,
+            status=frontmatter.get("status") if frontmatter else None,
+            last_updated=_normalize_scalar(frontmatter.get("last_updated")) if frontmatter else None,
+            source_documents=frontmatter.get("source_documents") if frontmatter else None,
         )
         for index, chunk in enumerate(chunks)
     ]
@@ -195,8 +329,12 @@ def process_folder(
     Returns the chunks and a small report dict (files discovered / loaded /
     skipped, chunks created). Every file in the folder is accounted for:
     supported files are processed, unsupported extensions are skipped with a
-    reason, and per-file processing errors are recorded without stopping the
-    whole run.
+    reason, inactive documents are skipped with a reason, and per-file
+    processing errors are recorded without stopping the whole run.
+
+    Frontmatter parsing errors and business-ID mismatches are NOT caught
+    here — they propagate to abort the entire ingestion run before any
+    cloud writes occur.
     """
     folder = Path(folder_path)
     if not folder.exists():
@@ -204,7 +342,7 @@ def process_folder(
     if not folder.is_dir():
         raise NotADirectoryError(f"Not a directory: {folder}")
 
-    all_files = sorted(path for path in folder.iterdir() if path.is_file())
+    all_files = sorted(path for path in folder.rglob("*") if path.is_file())
     chunks: list[DocumentChunk] = []
     skipped: list[tuple[str, str]] = []
     files_loaded = 0
@@ -224,6 +362,11 @@ def process_folder(
                 )
             )
             files_loaded += 1
+        except InactiveDocumentError as exc:
+            skipped.append((path.name, f"status: {exc.status}"))
+            continue
+        except (FrontmatterError, BusinessIDMismatchError):
+            raise  # Abort: do not treat as a skip, do not reach cloud writes
         except Exception as exc:  # keep processing remaining files
             skipped.append((path.name, f"{type(exc).__name__}: {exc}"))
 
@@ -268,6 +411,9 @@ def main(argv: list[str] | None = None) -> int:
             chunk_overlap=args.chunk_overlap,
         )
     except (FileNotFoundError, NotADirectoryError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    except (FrontmatterError, BusinessIDMismatchError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
