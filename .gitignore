@@ -25,3 +25,11 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Cloudflare Wrangler and Python Worker artifacts
+node_modules/
+.wrangler/
+.venv-workers/
+python_modules/
+pylock.toml
+src/vendor/

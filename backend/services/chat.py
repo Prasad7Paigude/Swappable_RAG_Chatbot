@@ -16,7 +16,12 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from backend.services.tenant import UnknownBusinessError, resolve_business_collection
-from ingestion.answer_service import AnswerError, AnswerService, GeneratedAnswer
+from ingestion.answer_service import (
+    AnswerError,
+    AnswerService,
+    GeneratedAnswer,
+    validate_currency_claims,
+)
 from ingestion.config import BUSINESS_COLLECTIONS
 from ingestion.embedding_service import EmbeddingError, EmbeddingService
 from ingestion.qdrant_store import QdrantError, QdrantStore
@@ -106,6 +111,14 @@ def handle_chat(
         generated = answer_service.generate(message, chunks, history=effective_history)
     except AnswerError as exc:
         raise ChatError(502, "Unable to generate answer") from exc
+
+    # Currency validation runs on every generated answer, including
+    # refusals. A refusal passes naturally because REFUSAL_TEXT contains
+    # no currency claim.
+    if not validate_currency_claims(
+        generated.answer, chunks
+    ):
+        raise ChatError(502, "Unable to generate answer")
 
     sources = [{"title": title} for title in (generated.sources or [])]
     return {

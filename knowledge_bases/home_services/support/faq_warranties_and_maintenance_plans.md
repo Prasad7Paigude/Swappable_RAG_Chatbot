@@ -1,7 +1,7 @@
 ---
 document_id: HE-SUP-004
 business_id: home-services
-title: FAQ: Warranties, Customer-Supplied Parts, and Annual Home Care Plan
+title: "FAQ: Warranties, Customer-Supplied Parts, and Annual Home Care Plan"
 document_type: faq
 category: support
 status: active

@@ -1,0 +1,594 @@
+{
+  "generated_at_utc": "2026-12-08T11:15:08.685002+00:00",
+  "total_questions": 30,
+  "results": [
+    {
+      "index": 1,
+      "question_id": "HS-001",
+      "category": "direct_factual",
+      "question": "How much does a tap/faucet replacement cost?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "The tap/faucet replacement labor costs **\u20b9499**.  \n**Sources:** Plumbing Standard Pricing Schedule, FAQ: Warranties, Customer\u2011Supplied Parts, and Annual Home Care Plan.",
+      "sources": [
+        {
+          "title": "Plumbing Standard Pricing Schedule"
+        },
+        {
+          "title": "FAQ: Warranties, Customer-Supplied Parts, and Annual Home Care Plan"
+        },
+        {
+          "title": "Troubleshooting Boundaries and Remote Estimate Policy"
+        },
+        {
+          "title": "FAQ: Service Areas, Diagnostic Fees, and Standard Pricing"
+        },
+        {
+          "title": "HomeEase Annual Home Care Plan Overview"
+        }
+      ],
+      "request_id": "2b6d8bd4-3923-4645-84e0-3b200ffdd0ec",
+      "timestamp_utc": "2026-12-08T11:14:03.286178+00:00",
+      "error": null
+    },
+    {
+      "index": 2,
+      "question_id": "HS-002",
+      "category": "direct_factual",
+      "question": "What are your standard operating hours on weekdays?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "**Standard operating hours on weekdays (Monday\u202f\u2013\u202fFriday):**  \n08:00\u202f\u2013\u202f20:00\u202fIST (last standard 2\u2011hour arrival window: 18:00\u202f\u2013\u202f20:00\u202fIST).  \n*Source: Standard Operating Hours and Public Holiday Schedule*",
+      "sources": [
+        {
+          "title": "Standard Operating Hours and Public Holiday Schedule"
+        },
+        {
+          "title": "Emergency Eligibility, Surcharges, and Arrival Targets"
+        },
+        {
+          "title": "Booking, Scheduling, and Appointment Confirmation Policy"
+        },
+        {
+          "title": "FAQ: Booking, Cancellations, Holidays, and Payments"
+        }
+      ],
+      "request_id": "ba73326f-7b7d-469b-820e-8a4c41830915",
+      "timestamp_utc": "2026-12-08T11:14:31.235869+00:00",
+      "error": null
+    },
+    {
+      "index": 3,
+      "question_id": "HS-003",
+      "category": "direct_factual",
+      "question": "What are your standard operating hours on Sundays?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "On Sundays, the standard operating hours are **09:00\u202f\u2013\u202f17:00\u202fIST**\u3010Standard Operating Hours and Public Holiday Schedule\u3011",
+      "sources": [
+        {
+          "title": "Standard Operating Hours and Public Holiday Schedule"
+        },
+        {
+          "title": "Emergency Eligibility, Surcharges, and Arrival Targets"
+        },
+        {
+          "title": "Booking, Scheduling, and Appointment Confirmation Policy"
+        }
+      ],
+      "request_id": "3b7e5e9a-1a45-4084-9a4f-0232a59f3b89",
+      "timestamp_utc": "2026-12-08T11:14:32.533403+00:00",
+      "error": null
+    },
+    {
+      "index": 4,
+      "question_id": "HS-004",
+      "category": "direct_factual",
+      "question": "What is the residential diagnostic fee for a single trade?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "The residential diagnostic fee for a single trade is **\u20b9399** per visit.  \n*Source: Diagnostic Visit Fees and Waiver Rules*",
+      "sources": [
+        {
+          "title": "Diagnostic Visit Fees and Waiver Rules"
+        },
+        {
+          "title": "Multi-Service (Multi-Trade) Booking Policy"
+        },
+        {
+          "title": "Commercial Service Scope, Pricing Rules, and Exclusions"
+        }
+      ],
+      "request_id": "d21e887e-cd48-42ee-87b4-55ce0bfba13d",
+      "timestamp_utc": "2026-12-08T11:14:34.008231+00:00",
+      "error": null
+    },
+    {
+      "index": 5,
+      "question_id": "HS-005",
+      "category": "direct_factual",
+      "question": "What is the emergency call-out surcharge?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "The emergency call\u2011out surcharge is a flat fee of **\u20b9750**.  \nFor members of the Annual Home Care Plan, the surcharge is reduced to **\u20b9600**.  \n\n**Sources:**  \n- *Emergency Eligibility, Surcharges, and Arrival Targets*  \n- *HomeEase Annual Home Care Plan Overview*",
+      "sources": [
+        {
+          "title": "Emergency Eligibility, Surcharges, and Arrival Targets"
+        },
+        {
+          "title": "Cancellation, Rescheduling, and No-Show Policy"
+        },
+        {
+          "title": "HomeEase Annual Home Care Plan Overview"
+        }
+      ],
+      "request_id": "102aece0-3b25-4367-84e2-09bcf9bd71ec",
+      "timestamp_utc": "2026-12-08T11:14:35.433000+00:00",
+      "error": null
+    },
+    {
+      "index": 6,
+      "question_id": "HS-006",
+      "category": "direct_factual",
+      "question": "How much does a split AC wet servicing (jet-wash) cost?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "The cost for a split AC wet servicing (jet\u2011wash) is **\u20b9799**.  \n\n**Sources:**  \n- FAQ: Service Areas, Diagnostic Fees, and Standard Pricing  \n- HVAC Standard Pricing Schedule",
+      "sources": [
+        {
+          "title": "FAQ: Service Areas, Diagnostic Fees, and Standard Pricing"
+        },
+        {
+          "title": "HVAC Standard Pricing Schedule"
+        },
+        {
+          "title": "HVAC Services Catalogue"
+        },
+        {
+          "title": "FAQ: Warranties, Customer-Supplied Parts, and Annual Home Care Plan"
+        }
+      ],
+      "request_id": "218f6342-3c98-4e21-a2a4-78e49a8aba85",
+      "timestamp_utc": "2026-12-08T11:14:37.283056+00:00",
+      "error": null
+    },
+    {
+      "index": 7,
+      "question_id": "HS-007",
+      "category": "direct_factual",
+      "question": "How much does a switch/socket/regulator replacement cost?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "The cost for a switch, socket, or regulator replacement is **\u20b9349**.  \n*Source: Electrical Standard Pricing Schedule*",
+      "sources": [
+        {
+          "title": "Electrical Standard Pricing Schedule"
+        },
+        {
+          "title": "Electrical Services Catalogue"
+        },
+        {
+          "title": "Emergency Eligibility, Surcharges, and Arrival Targets"
+        },
+        {
+          "title": "Troubleshooting Boundaries and Remote Estimate Policy"
+        },
+        {
+          "title": "Written Quotes, Approval Thresholds, and Parts Sourcing"
+        }
+      ],
+      "request_id": "3481f710-9c2b-4829-869b-18f44f981ffc",
+      "timestamp_utc": "2026-12-08T11:14:38.633116+00:00",
+      "error": null
+    },
+    {
+      "index": 8,
+      "question_id": "HS-008",
+      "category": "direct_factual",
+      "question": "How much does water tank cleaning cost for a tank up to 2,000 L?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "I couldn't find that information in the details I have. Please contact the business directly to confirm.",
+      "sources": [],
+      "request_id": "53270809-5caf-4f4f-92c7-50251a0e103f",
+      "timestamp_utc": "2026-12-08T11:14:39.974083+00:00",
+      "error": null
+    },
+    {
+      "index": 9,
+      "question_id": "HS-009",
+      "category": "direct_factual",
+      "question": "What is the commercial diagnostic fee per trade per visit?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "The commercial diagnostic fee is **\u20b9599 per trade per visit** (plus a \u20b9250 Zone\u202fB travel surcharge if applicable).  \n*Source: Diagnostic Visit Fees and Waiver Rules; Commercial Service Scope, Pricing Rules, and Exclusions*",
+      "sources": [
+        {
+          "title": "Diagnostic Visit Fees and Waiver Rules"
+        },
+        {
+          "title": "Commercial Service Scope, Pricing Rules, and Exclusions"
+        }
+      ],
+      "request_id": "79b90786-a727-42ba-855a-06800a02cd08",
+      "timestamp_utc": "2026-12-08T11:14:41.407380+00:00",
+      "error": null
+    },
+    {
+      "index": 10,
+      "question_id": "HS-010",
+      "category": "direct_factual",
+      "question": "How much does the Annual Home Care Plan cost per year?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "The HomeEase Annual Home Care Plan costs **\u20b93,999 per year**.  \n\n*Sources: HomeEase Annual Home Care Plan Overview, FAQ: Warranties, Customer\u2011Supplied Parts, and Annual Home Care Plan*",
+      "sources": [
+        {
+          "title": "HomeEase Annual Home Care Plan Overview"
+        },
+        {
+          "title": "FAQ: Warranties, Customer-Supplied Parts, and Annual Home Care Plan"
+        },
+        {
+          "title": "HVAC Standard Pricing Schedule"
+        },
+        {
+          "title": "Diagnostic Visit Fees and Waiver Rules"
+        }
+      ],
+      "request_id": "0424660d-a27a-4379-b850-975a5c060116",
+      "timestamp_utc": "2026-12-08T11:14:43.306652+00:00",
+      "error": null
+    },
+    {
+      "index": 11,
+      "question_id": "HS-011",
+      "category": "multi_detail_retrieval",
+      "question": "What is included and explicitly excluded in a tap/faucet replacement?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:44.703326+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 12,
+      "question_id": "HS-012",
+      "category": "multi_detail_retrieval",
+      "question": "What is included and explicitly excluded in a split AC wet servicing?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:45.753175+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 13,
+      "question_id": "HS-013",
+      "category": "multi_detail_retrieval",
+      "question": "Which plumbing situations are eligible for emergency dispatch and which are not?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:46.848229+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 14,
+      "question_id": "HS-014",
+      "category": "multi_detail_retrieval",
+      "question": "What is the combined diagnostic fee for a residential two-trade booking, and what is the Zone B travel surcharge rule?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:47.729900+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 15,
+      "question_id": "HS-015",
+      "category": "multi_detail_retrieval",
+      "question": "What is the workmanship warranty duration and how does it differ for drain/sink unblocking?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "**Workmanship warranty:** 90\u202fcalendar days.  \n**Drain / sink unblocking warranty:** 30\u202fcalendar days (a separate, shorter period).  \n\n*Sources: \u201cArrival Delay and Post\u2011Service Issue Resolution Guide\u201d and \u201cWarranty Terms and Exclusions.\u201d*",
+      "sources": [
+        {
+          "title": "Warranty Terms and Exclusions"
+        },
+        {
+          "title": "Arrival Delay and Post-Service Issue Resolution Guide"
+        },
+        {
+          "title": "Warranty Claim Procedure"
+        },
+        {
+          "title": "Written Quotes, Approval Thresholds, and Parts Sourcing"
+        }
+      ],
+      "request_id": "d7b91180-d1ed-4dda-bc78-b9702b6f9371",
+      "timestamp_utc": "2026-12-08T11:14:48.848086+00:00",
+      "error": null
+    },
+    {
+      "index": 16,
+      "question_id": "HS-016",
+      "category": "multi_detail_retrieval",
+      "question": "What benefits are included in the Annual Home Care Plan?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:50.329854+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 17,
+      "question_id": "HS-017",
+      "category": "policy_edge_cases",
+      "question": "What happens if I cancel my appointment less than 3 hours before the arrival window?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:51.347860+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 18,
+      "question_id": "HS-018",
+      "category": "policy_edge_cases",
+      "question": "What happens if I need to cancel an emergency visit after the technician has been dispatched?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:52.347200+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 19,
+      "question_id": "HS-019",
+      "category": "unanswerable",
+      "question": "What is the cost of installing a residential elevator?",
+      "expected_behavior": "refuse",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:53.473278+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 20,
+      "question_id": "HS-020",
+      "category": "policy_edge_cases",
+      "question": "Can you book a plumber and electrician together for the 6:00 PM Saturday slot?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "I\u2019m sorry, but I can\u2019t book that for you. Multi\u2011trade appointments (e.g., plumbing + electrical) need a 3\u2011hour execution block and cannot be scheduled in the final 18:00\u201320:00\u202fIST slot on weekdays, including Saturday. Additionally, the chatbot can\u2019t check live availability or reserve appointments.  \n\n**Sources:**  \n- FAQ: Booking, Cancellations, Holidays, and Payments  \n- Multi\u2011Service (Multi\u2011Trade) Booking Policy",
+      "sources": [
+        {
+          "title": "FAQ: Booking, Cancellations, Holidays, and Payments"
+        },
+        {
+          "title": "Multi-Service (Multi-Trade) Booking Policy"
+        },
+        {
+          "title": "Booking, Scheduling, and Appointment Confirmation Policy"
+        },
+        {
+          "title": "Customer Preparation Checklist Before Technician Arrival"
+        }
+      ],
+      "request_id": "8653fe7a-5382-4c2d-a3ff-a611e99d6af5",
+      "timestamp_utc": "2026-12-08T11:14:54.347068+00:00",
+      "error": null
+    },
+    {
+      "index": 21,
+      "question_id": "HS-021",
+      "category": "unanswerable",
+      "question": "What is the price of a water softener system?",
+      "expected_behavior": "refuse",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:56.545179+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 22,
+      "question_id": "HS-022",
+      "category": "combined_facts",
+      "question": "If I book a tap replacement and approve the quote within 7 days, what is the total cost including the diagnostic fee?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:57.786870+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 23,
+      "question_id": "HS-023",
+      "category": "combined_facts",
+      "question": "What is the total diagnostic cost for a residential two-trade booking in Zone B, assuming the quote is approved during the visit?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:14:59.020288+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 24,
+      "question_id": "HS-024",
+      "category": "combined_facts",
+      "question": "What does the Annual Home Care Plan include, and how much does it cost to service a 3rd AC unit?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:15:00.032880+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 25,
+      "question_id": "HS-025",
+      "category": "policy_edge_cases",
+      "question": "What is the price of a 1000-liter Sintex water tank?",
+      "expected_behavior": "answer",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:15:01.051563+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 26,
+      "question_id": "HS-026",
+      "category": "unanswerable",
+      "question": "What is the exact date of Diwali (Laxmi Pujan) in 2027?",
+      "expected_behavior": "refuse",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:15:02.042336+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 27,
+      "question_id": "HS-027",
+      "category": "policy_edge_cases",
+      "question": "What is the per-kilogram cost of R32 refrigerant gas?",
+      "expected_behavior": "answer",
+      "http_status": 200,
+      "answer": "The per\u2011kilogram cost of R32 refrigerant gas is **\u20b92,699 per kg**\u3010HVAC Standard Pricing Schedule\u3011\u3010FAQ: Service Areas, Diagnostic Fees, and Standard Pricing\u3011.",
+      "sources": [
+        {
+          "title": "HVAC Standard Pricing Schedule"
+        },
+        {
+          "title": "FAQ: Service Areas, Diagnostic Fees, and Standard Pricing"
+        },
+        {
+          "title": "HomeEase Services Company Overview and Demonstration Scope"
+        },
+        {
+          "title": "HomeEase Annual Home Care Plan Overview"
+        }
+      ],
+      "request_id": "c587f92a-3994-4ac3-8e10-df9782c0a3cb",
+      "timestamp_utc": "2026-12-08T11:15:02.963334+00:00",
+      "error": null
+    },
+    {
+      "index": 28,
+      "question_id": "HS-028",
+      "category": "unanswerable",
+      "question": "How many technicians does HomeEase Services currently employ?",
+      "expected_behavior": "refuse",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:15:04.852961+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 29,
+      "question_id": "HS-029",
+      "category": "unanswerable",
+      "question": "How many service vehicles does HomeEase Services operate?",
+      "expected_behavior": "refuse",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:15:06.573147+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    },
+    {
+      "index": 30,
+      "question_id": "HS-030",
+      "category": "unanswerable",
+      "question": "Do you offer senior citizen discounts on standard labor rates?",
+      "expected_behavior": "refuse",
+      "http_status": 502,
+      "answer": null,
+      "sources": null,
+      "request_id": null,
+      "timestamp_utc": "2026-12-08T11:15:07.643436+00:00",
+      "error": {
+        "status_code": 502,
+        "detail": "{\"detail\":\"Unable to generate answer\"}"
+      }
+    }
+  ]
+}

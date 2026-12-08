@@ -1,0 +1,374 @@
+{
+  "metadata": {
+    "dataset_name": "HomeEase Services RAG Evaluation Dataset",
+    "version": "1.0",
+    "creation_date": "2026-12-05",
+    "business_id": "home-services",
+    "knowledge_base_directory": "knowledge_bases/home_services",
+    "total_questions": 30,
+    "category_counts": {
+      "direct_factual": 10,
+      "multi_detail_retrieval": 6,
+      "policy_edge_cases": 5,
+      "combined_facts": 3,
+      "unanswerable": 6
+    }
+  },
+  "questions": [
+    {
+      "id": "HS-001",
+      "category": "direct_factual",
+      "question": "How much does a tap/faucet replacement cost?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹499 labor charge"],
+      "required_conditions": ["standard residential job", "inclusive of 18% GST", "spare parts billed separately"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-001", "filename": "plumbing_standard_pricing_schedule.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-002",
+      "category": "direct_factual",
+      "question": "What are your standard operating hours on weekdays?",
+      "expected_behavior": "answer",
+      "required_facts": ["Monday to Saturday 08:00 to 20:00 IST"],
+      "required_conditions": ["IST timezone", "last standard arrival window 18:00-20:00 IST"],
+      "supporting_documents": [
+        {"document_id": "HE-POL-001", "filename": "operating_hours_and_public_holidays.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-003",
+      "category": "direct_factual",
+      "question": "What are your standard operating hours on Sundays?",
+      "expected_behavior": "answer",
+      "required_facts": ["Sunday 09:00 to 17:00 IST"],
+      "required_conditions": ["IST timezone", "last standard arrival window 15:00-17:00 IST"],
+      "supporting_documents": [
+        {"document_id": "HE-POL-001", "filename": "operating_hours_and_public_holidays.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-004",
+      "category": "direct_factual",
+      "question": "What is the residential diagnostic fee for a single trade?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹399 per visit"],
+      "required_conditions": ["residential single trade", "100% waived if quote approved same visit or within 7 calendar days"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-004", "filename": "diagnostic_visit_fees_and_waiver_rules.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-005",
+      "category": "direct_factual",
+      "question": "What is the emergency call-out surcharge?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹750 flat surcharge", "₹600 for Annual Home Care Plan members"],
+      "required_conditions": ["charged in addition to standard diagnostic/service rates", "Zone B travel surcharge may also apply"],
+      "supporting_documents": [
+        {"document_id": "HE-POL-006", "filename": "emergency_eligibility_and_surcharge_policy.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-006",
+      "category": "direct_factual",
+      "question": "How much does a split AC wet servicing (jet-wash) cost?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹799"],
+      "required_conditions": ["1 unit, ≤ 2.0 Ton", "refrigerant gas excluded", "scaffolding above 1st floor excluded"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-003", "filename": "hvac_standard_pricing_schedule.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-007",
+      "category": "direct_factual",
+      "question": "How much does a switch/socket/regulator replacement cost?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹349"],
+      "required_conditions": ["replacement of up to 2 modular switches/sockets/regulators on same switchboard", "cost of switches/sockets excluded"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-002", "filename": "electrical_standard_pricing_schedule.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-008",
+      "category": "direct_factual",
+      "question": "How much does water tank cleaning cost for a tank up to 2,000 L?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹1,199"],
+      "required_conditions": ["1 tank", "tanks 2,001-5,000 L cost ₹1,799"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-001", "filename": "plumbing_standard_pricing_schedule.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-009",
+      "category": "direct_factual",
+      "question": "What is the commercial diagnostic fee per trade per visit?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹599 per trade per visit"],
+      "required_conditions": ["commercial properties ≤ 3,000 sq ft", "plus Zone B travel surcharge if applicable"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-004", "filename": "diagnostic_visit_fees_and_waiver_rules.md"},
+        {"document_id": "HE-SVC-008", "filename": "commercial_service_scope_and_exclusions.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-010",
+      "category": "direct_factual",
+      "question": "How much does the Annual Home Care Plan cost per year?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹3,999 per year"],
+      "required_conditions": ["residential units only, up to 3 BHK or 2,000 sq ft", "commercial premises not eligible"],
+      "supporting_documents": [
+        {"document_id": "HE-SVC-007", "filename": "annual_home_care_plan_overview.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-011",
+      "category": "multi_detail_retrieval",
+      "question": "What is included and explicitly excluded in a tap/faucet replacement?",
+      "expected_behavior": "answer",
+      "required_facts": ["Removal of 1 existing tap, installation of 1 customer-supplied or billed tap, Teflon tape/sealant, 5-minute leak test", "Cost of new tap, concealed wall-mixer body replacement, tile cutting"],
+      "required_conditions": ["₹499 labor rate", "standard residential job"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-001", "filename": "plumbing_standard_pricing_schedule.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-012",
+      "category": "multi_detail_retrieval",
+      "question": "What is included and explicitly excluded in a split AC wet servicing?",
+      "expected_behavior": "answer",
+      "required_facts": ["Indoor coil/blower jet-wash with waterproof jacket, outdoor condenser wash, drain-line flush, filter wash, temperature/ampere check", "Refrigerant gas, spare capacitors/PCBs, scaffolding above 1st floor"],
+      "required_conditions": ["₹799", "1 unit, ≤ 2.0 Ton"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-003", "filename": "hvac_standard_pricing_schedule.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-013",
+      "category": "multi_detail_retrieval",
+      "question": "Which plumbing situations are eligible for emergency dispatch and which are not?",
+      "expected_behavior": "answer",
+      "required_facts": ["Active burst pipe, uncontrollable main shutoff/valve leak, active sewage backflow inside a living area", "Slow drips containable by closing an angle valve, routine tap or flush repairs"],
+      "required_conditions": ["eligible: acute safety or active property-damage risks only", "not eligible: routine tap installations, slow drips"],
+      "supporting_documents": [
+        {"document_id": "HE-POL-006", "filename": "emergency_eligibility_and_surcharge_policy.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-014",
+      "category": "multi_detail_retrieval",
+      "question": "What is the combined diagnostic fee for a residential two-trade booking, and what is the Zone B travel surcharge rule?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹399 for first trade + ₹200 (50% off) for second trade = ₹599 total", "₹250 flat per visit, charged once not per trade"],
+      "required_conditions": ["residential", "waived if quote approved same visit or within 7 calendar days"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-004", "filename": "diagnostic_visit_fees_and_waiver_rules.md"},
+        {"document_id": "HE-POL-007", "filename": "multi_service_booking_policy.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-015",
+      "category": "multi_detail_retrieval",
+      "question": "What is the workmanship warranty duration and how does it differ for drain/sink unblocking?",
+      "expected_behavior": "answer",
+      "required_facts": ["90 calendar days workmanship warranty on all labor", "30 calendar days warranty on drain/sink unblocking"],
+      "required_conditions": ["drain warranty void if grease, hair, wipes, or foreign objects reintroduced"],
+      "supporting_documents": [
+        {"document_id": "HE-POL-004", "filename": "warranty_terms_and_exclusions.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-016",
+      "category": "multi_detail_retrieval",
+      "question": "What benefits are included in the Annual Home Care Plan?",
+      "expected_behavior": "answer",
+      "required_facts": ["2 AC units × 2 wet services per year = 4 visits", "1 annual plumbing & electrical safety audit", "₹0 diagnostic fees", "₹0 Zone B travel surcharge", "10% labor discount", "₹600 emergency surcharge", "1 free standard late-cancellation waiver"],
+      "required_conditions": ["₹3,999/year", "residential units only, up to 3 BHK or 2,000 sq ft", "3rd AC unit serviced at ₹599 per visit"],
+      "supporting_documents": [
+        {"document_id": "HE-SVC-007", "filename": "annual_home_care_plan_overview.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-017",
+      "category": "policy_edge_cases",
+      "question": "What happens if I cancel my appointment less than 3 hours before the arrival window?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹250 late-cancellation fee"],
+      "required_conditions": ["Annual Home Care Plan members receive 1 free standard late-cancellation waiver per plan year", "emergency cancellation charges not eligible for waiver"],
+      "supporting_documents": [
+        {"document_id": "HE-POL-003", "filename": "cancellation_rescheduling_and_noshow_policy.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-018",
+      "category": "policy_edge_cases",
+      "question": "What happens if I need to cancel an emergency visit after the technician has been dispatched?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹750 emergency call-out surcharge (₹600 for Annual Home Care Plan members)", "separate from standard late-cancellation fees"],
+      "required_conditions": ["not eligible for the Annual Home Care Plan's 1 free standard late-cancellation waiver"],
+      "supporting_documents": [
+        {"document_id": "HE-POL-003", "filename": "cancellation_rescheduling_and_noshow_policy.md"},
+        {"document_id": "HE-POL-006", "filename": "emergency_eligibility_and_surcharge_policy.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-019",
+      "category": "unanswerable",
+      "question": "What is the cost of installing a residential elevator?",
+      "expected_behavior": "refuse",
+      "required_facts": [],
+      "required_conditions": [],
+      "supporting_documents": [],
+      "unanswerable_reason": "Elevator installation cost is not documented anywhere in the knowledge base"
+    },
+    {
+      "id": "HS-020",
+      "category": "policy_edge_cases",
+      "question": "Can you book a plumber and electrician together for the 6:00 PM Saturday slot?",
+      "expected_behavior": "answer",
+      "required_facts": ["Chatbot cannot check live appointment inventory or book appointments", "Multi-trade bookings require a 3-hour execution block", "Cannot use the final standard arrival window (18:00-20:00 IST Mon-Sat)"],
+      "required_conditions": ["Chatbot cannot check live availability or book appointments", "Booking requests via illustrative sample channels only", "Confirmed only with Reference ID from dispatch"],
+      "supporting_documents": [
+        {"document_id": "HE-SUP-001", "filename": "chatbot_capabilities_and_boundaries.md"},
+        {"document_id": "HE-POL-007", "filename": "multi_service_booking_policy.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-021",
+      "category": "unanswerable",
+      "question": "What is the price of a water softener system?",
+      "expected_behavior": "refuse",
+      "required_facts": [],
+      "required_conditions": [],
+      "supporting_documents": [],
+      "unanswerable_reason": "Water softener system pricing is not documented anywhere in the knowledge base"
+    },
+    {
+      "id": "HS-022",
+      "category": "combined_facts",
+      "question": "If I book a tap replacement and approve the quote within 7 days, what is the total cost including the diagnostic fee?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹499 labor charge", "₹399 diagnostic fee waived/credited if quote approved same visit or within 7 calendar days"],
+      "required_conditions": ["tap replacement is standard residential job", "₹499 is inclusive of 18% GST and technician labor"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-001", "filename": "plumbing_standard_pricing_schedule.md"},
+        {"document_id": "HE-PRC-004", "filename": "diagnostic_visit_fees_and_waiver_rules.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-023",
+      "category": "combined_facts",
+      "question": "What is the total diagnostic cost for a residential two-trade booking in Zone B, assuming the quote is approved during the visit?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹399 first trade + ₹200 second trade = ₹599 combined diagnostic fee", "₹250 Zone B travel surcharge charged once per visit"],
+      "required_conditions": ["₹599 combined diagnostic fee waived if quote approved same visit or within 7 calendar days", "Zone B surcharge waived for Annual Home Care Plan members"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-004", "filename": "diagnostic_visit_fees_and_waiver_rules.md"},
+        {"document_id": "HE-POL-007", "filename": "multi_service_booking_policy.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-024",
+      "category": "combined_facts",
+      "question": "What does the Annual Home Care Plan include, and how much does it cost to service a 3rd AC unit?",
+      "expected_behavior": "answer",
+      "required_facts": ["₹3,999/year plan", "2 AC units × 2 wet services = 4 visits per year", "3rd AC unit serviced at ₹599 per visit"],
+      "required_conditions": ["10% labor discount does not stack on ₹599 rate", "residential units only, up to 3 BHK or 2,000 sq ft"],
+      "supporting_documents": [
+        {"document_id": "HE-SVC-007", "filename": "annual_home_care_plan_overview.md"},
+        {"document_id": "HE-SUP-004", "filename": "faq_warranties_and_maintenance_plans.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-025",
+      "category": "policy_edge_cases",
+      "question": "What is the price of a 1000-liter Sintex water tank?",
+      "expected_behavior": "answer",
+      "required_facts": ["Exact SKU price not listed", "Hardware billed at MRP or pre-quoted rate"],
+      "required_conditions": ["Exact model price unavailable", "Parts priced at MRP or pre-quoted rate"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-005", "filename": "quotes_approvals_and_parts_sourcing.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-026",
+      "category": "unanswerable",
+      "question": "What is the exact date of Diwali (Laxmi Pujan) in 2027?",
+      "expected_behavior": "refuse",
+      "required_facts": [],
+      "required_conditions": [],
+      "supporting_documents": [],
+      "unanswerable_reason": "Lunar-calendar holiday dates for future years are not tabulated; the knowledge base names the holidays but does not provide specific dates for 2027"
+    },
+    {
+      "id": "HS-027",
+      "category": "policy_edge_cases",
+      "question": "What is the per-kilogram cost of R32 refrigerant gas?",
+      "expected_behavior": "answer",
+      "required_facts": ["Refrigerant recharge (R32/R410A) ₹2,699 for up to 1.0 kg", "No per-kilogram rate documented"],
+      "required_conditions": ["Flat rate applies for 1 unit (≤ 2.0 Ton)", "Nitrogen pressure leak test and 20-minute vacuuming included"],
+      "supporting_documents": [
+        {"document_id": "HE-PRC-003", "filename": "hvac_standard_pricing_schedule.md"}
+      ],
+      "unanswerable_reason": null
+    },
+    {
+      "id": "HS-028",
+      "category": "unanswerable",
+      "question": "How many technicians does HomeEase Services currently employ?",
+      "expected_behavior": "refuse",
+      "required_facts": [],
+      "required_conditions": [],
+      "supporting_documents": [],
+      "unanswerable_reason": "Staffing counts and personal technician contact details are not part of the knowledge base specification"
+    },
+    {
+      "id": "HS-029",
+      "category": "unanswerable",
+      "question": "How many service vehicles does HomeEase Services operate?",
+      "expected_behavior": "refuse",
+      "required_facts": [],
+      "required_conditions": [],
+      "supporting_documents": [],
+      "unanswerable_reason": "Fleet size and service vehicle count are not documented in the knowledge base"
+    },
+    {
+      "id": "HS-030",
+      "category": "unanswerable",
+      "question": "Do you offer senior citizen discounts on standard labor rates?",
+      "expected_behavior": "refuse",
+      "required_facts": [],
+      "required_conditions": [],
+      "supporting_documents": [],
+      "unanswerable_reason": "No senior citizen discount policy is documented; only the 10% Annual Home Care Plan labor discount is mentioned, with no senior-specific discount"
+    }
+  ]
+}

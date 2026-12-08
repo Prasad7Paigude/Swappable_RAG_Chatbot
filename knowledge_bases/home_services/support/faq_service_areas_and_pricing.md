@@ -1,7 +1,7 @@
 ---
 document_id: HE-SUP-002
 business_id: home-services
-title: FAQ: Service Areas, Diagnostic Fees, and Standard Pricing
+title: "FAQ: Service Areas, Diagnostic Fees, and Standard Pricing"
 document_type: faq
 category: support
 status: active

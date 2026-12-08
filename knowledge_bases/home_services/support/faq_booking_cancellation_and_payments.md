@@ -1,7 +1,7 @@
 ---
 document_id: HE-SUP-003
 business_id: home-services
-title: FAQ: Booking, Cancellations, Holidays, and Payments
+title: "FAQ: Booking, Cancellations, Holidays, and Payments"
 document_type: faq
 category: support
 status: active

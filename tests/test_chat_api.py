@@ -149,6 +149,96 @@ class TestHandleChatOrchestration(unittest.TestCase):
         self.assertEqual(len(kwargs["history"]), 6)
         self.assertEqual(kwargs["history"][0]["content"], "msg 4")
 
+    def test_supported_currency_claim_returns_normal_response(self):
+        """Validated currency claim passes through normally."""
+        retrieval = MagicMock()
+        retrieval.retrieve.return_value = [
+            _make_chunk("Tap / Faucet Replacement ₹499.", "pricing.md", "Pricing", "s1"),
+        ]
+        answer = MagicMock()
+        answer.generate.return_value = _make_generated(
+            "The tap replacement costs ₹499.", ["Pricing"]
+        )
+        result = self._call(retrieval_service=retrieval, answer_service=answer)
+        self.assertEqual(result["answer"], "The tap replacement costs ₹499.")
+        self.assertEqual(result["sources"], [{"title": "Pricing"}])
+
+    def test_unsupported_currency_claim_raises_502(self):
+        """Unsupported currency amount in answer raises ChatError(502)."""
+        retrieval = MagicMock()
+        retrieval.retrieve.return_value = [
+            _make_chunk("Tap / Faucet Replacement ₹499.", "pricing.md", "Pricing", "s1"),
+        ]
+        answer = MagicMock()
+        answer.generate.return_value = _make_generated(
+            "The tap replacement costs ₹1,499.", ["Pricing"]
+        )
+        with self.assertRaises(ChatError) as ctx:
+            self._call(retrieval_service=retrieval, answer_service=answer)
+        self.assertEqual(ctx.exception.status_code, 502)
+        self.assertEqual(ctx.exception.message, "Unable to generate answer")
+
+    def test_unsupported_currency_claim_no_misleading_sources(self):
+        """Validation failure does not return the rejected answer's sources."""
+        retrieval = MagicMock()
+        retrieval.retrieve.return_value = [
+            _make_chunk("Tap / Faucet Replacement ₹499.", "pricing.md", "Pricing", "s1"),
+        ]
+        answer = MagicMock()
+        answer.generate.return_value = _make_generated(
+            "The tap replacement costs ₹1,499.", ["Pricing"]
+        )
+        with self.assertRaises(ChatError):
+            self._call(retrieval_service=retrieval, answer_service=answer)
+        # If we reach here, no response was constructed — sources never leaked.
+
+    def test_refusal_bypasses_currency_validation(self):
+        """Refusal response (empty sources) bypasses validation unchanged."""
+        retrieval = MagicMock()
+        retrieval.retrieve.return_value = [
+            _make_chunk("Tap / Faucet Replacement ₹499.", "pricing.md", "Pricing", "s1"),
+        ]
+        answer = MagicMock()
+        answer.generate.return_value = _make_generated(
+            "I couldn't find that information in the details I have. Please contact the business directly to confirm.",
+            [],
+        )
+        result = self._call(retrieval_service=retrieval, answer_service=answer)
+        self.assertEqual(result["sources"], [])
+        self.assertIn("contact the business", result["answer"])
+
+    def test_currency_validation_runs_with_empty_sources(self):
+        """Currency validator runs even when sources list is empty.
+        Refusal passes naturally because REFUSAL_TEXT has no currency."""
+        retrieval = MagicMock()
+        retrieval.retrieve.return_value = [
+            _make_chunk("Tap / Faucet Replacement ₹499.", "pricing.md", "Pricing", "s1"),
+        ]
+        answer = MagicMock()
+        answer.generate.return_value = _make_generated(
+            "I couldn't find that information in the details I have. Please contact the business directly to confirm.",
+            [],
+        )
+        result = self._call(retrieval_service=retrieval, answer_service=answer)
+        self.assertEqual(result["sources"], [])
+        self.assertIn("contact the business", result["answer"])
+
+    def test_unsupported_currency_with_empty_sources_raises_502(self):
+        """Unsupported currency amount fails even when sources list is empty."""
+        retrieval = MagicMock()
+        retrieval.retrieve.return_value = [
+            _make_chunk("Tap / Faucet Replacement ₹499.", "pricing.md", "Pricing", "s1"),
+        ]
+        answer = MagicMock()
+        answer.generate.return_value = _make_generated(
+            "The tap replacement costs ₹1,499.",
+            [],
+        )
+        with self.assertRaises(ChatError) as ctx:
+            self._call(retrieval_service=retrieval, answer_service=answer)
+        self.assertEqual(ctx.exception.status_code, 502)
+        self.assertEqual(ctx.exception.message, "Unable to generate answer")
+
 
 class TestChatAPIHTTP(unittest.TestCase):
     """HTTP-level tests using FastAPI TestClient with mocked services."""
