@@ -140,5 +140,31 @@
   "reports": {
     "history": "PROJECT_DEVELOPMENT_HISTORY.md",
     "status_audit": "PROJECT_STATUS_AUDIT_2026-12-08.md"
+  },
+  "s1t1": {
+    "task_id": "S1T1",
+    "task_name": "Inspect backend, configuration and request flow",
+    "status": "DONE_AND_VERIFIED",
+    "inspection_notes": "Inspected backend entry point (backend/main.py), FastAPI chat/health routes, Pydantic schemas, tenant/business resolution (backend/services/tenant.py, ingestion/config.py), RAG orchestration (backend/services/chat.py), embeddings (ingestion/embedding_service.py), Qdrant retrieval (ingestion/retrieval_service.py, qdrant_store.py), LLM answer generation (ingestion/answer_service.py), and standalone ingestion (ingestion/ingest.py). Mapped configuration (env vars, defaults, required/optional) across modules. Traced POST /api/v1/chat request flow stage by stage. Documented external integrations (Workers AI, Groq, OpenRouter, Qdrant) and error handling (ChatError 400/502, sanitized responses, no secret leakage). Recorded test coverage: 263 tests across 11 files, all mocked, no live calls. Identified risks: untracked src/main.py Workers entrypoint lacks /api/v1/chat route; custom-demo D1 cap/expiry not implemented; only home-services business registered; intermittent HTTP 502 root cause unknown. Tests verified: exit code 0, 263 passing, 0 failures (exit-code anomaly not reproduced).",
+    "actual_time_minutes": 30,
+    "evidence": [
+      "backend/main.py",
+      "backend/services/chat.py",
+      "backend/services/tenant.py",
+      "ingestion/config.py",
+      "ingestion/embedding_service.py",
+      "ingestion/retrieval_service.py",
+      "ingestion/qdrant_store.py",
+      "ingestion/answer_service.py",
+      "ingestion/ingest.py",
+      "tests/ (11 files)",
+      ".env.example",
+      ".gitignore",
+      "pyproject.toml",
+      "wrangler.jsonc",
+      "src/main.py"
+    ],
+    "blockers": [],
+    "next_action": "S1T1 inspection complete; await approval for S1T2 (reproduce and trace 502 errors)."
   }
 }
