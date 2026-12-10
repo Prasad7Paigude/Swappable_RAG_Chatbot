@@ -166,5 +166,31 @@
     ],
     "blockers": [],
     "next_action": "S1T1 inspection complete; await approval for S1T2 (reproduce and trace 502 errors)."
+  },
+  "s1t2": {
+    "task_id": "S1T2",
+    "task_name": "Reproduce and trace 502 errors",
+    "status": "PARTIALLY_DONE",
+    "investigation_notes": "S1T2.1 Deployment target: repository inference indicates backend/main.py (committed FastAPI app with /api/v1/health + /api/v1/chat) is the deployed entrypoint, NOT src/main.py (untracked Cloudflare Workers ASGI entrypoint exposing only /api/v1/health). wrangler.jsonc points main to src/main.py but that file lacks /api/v1/chat entirely, so it could not have produced the observed chat responses. All 30 evaluation results returned either HTTP 200 answers or HTTP 502 with detail {\"detail\":\"Unable to generate answer\"} — a message that exists only in backend/services/chat.py (lines 113 and 121). This proves backend/main.py served the requests. No confirmed deployment URL exists in the repository; PROJECT_STATUS_AUDIT_2026-12-08.md mentions https://swappable-rag-chatbot.onrender.com only as an unconfirmed guess. S1T2.2 Reproduction: NOT performed. Cannot reproduce without a confirmed deployment URL and live provider credentials (Qdrant URL/API key, Cloudflare token/account ID, Groq API key). Local run is also blocked: pyproject.toml requires Python >=3.13 but the environment is Python 3.12; .env (gitignored, contains real secrets) was not inspected per security rules. S1T2.3 Failure-stage trace: All observed 502s return {\"detail\":\"Unable to generate answer\"}, never {\"detail\":\"Unable to retrieve information\"} (backend/services/chat.py line 107). Therefore the retrieval stage (Workers AI embedding + Qdrant search) was reached and succeeded for the failing questions; the failure is in the LLM answer-generation stage (Groq primary / OpenRouter fallback, backend/services/answer_service.py lines 361-409) or the currency-validation stage (backend/services/answer_service.py lines 100-148, invoked at chat.py lines 118-121). Both produce the identical 502 message, so they cannot be distinguished from error detail alone. Intermittency: HS-001..HS-010 succeeded (200), HS-011..HS-030 mostly failed (502), but HS-015, HS-020, HS-027 also succeeded (200) within the same ~1-minute run — consistent with transient upstream failure (rate limiting or intermittent provider error), not a config/content issue. HS-008 returned 200 with a refusal (unnecessary refusal, KB issue), HS-027 returned 200 with an invented per-kg price (grounding issue) — these are separate answer-quality issues, not 502s.",
+    "actual_time_minutes": 30,
+    "evidence": [
+      "backend/main.py (chat route + ChatError 502 mapping)",
+      "backend/services/chat.py (lines 104-121: retrieval 502 vs generation/currency 502 messages)",
+      "backend/services/answer_service.py (Groq/OpenRouter _call_provider lines 361-409; validate_currency_claims lines 100-148)",
+      "evaluation/results/evaluation_20261208_111508.json (17/30 HTTP 502, all {\"detail\":\"Unable to generate answer\"})",
+      "evaluation/questions/home_services_questions.json (question IDs and categories)",
+      "wrangler.jsonc (untracked, points to src/main.py)",
+      "src/main.py (untracked Workers entrypoint, only /api/v1/health, no /api/v1/chat)",
+      "pyproject.toml (untracked, requires-python >=3.13)",
+      "pylock.toml (untracked, requires-python >=3.14.2, includes workers-runtime-sdk)",
+      "PROJECT_STATUS_AUDIT_2026-12-08.md (unconfirmed render URL guess)"
+    ],
+    "blockers": [
+      "No confirmed deployment URL in repository (cannot send reproduction requests without guessing a production URL)",
+      "No live provider credentials available (Qdrant URL/API key, Cloudflare token/account ID, Groq API key) and .env was not inspected per security rules",
+      "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12",
+      "Deployment entrypoint inference (backend/main.py) is strong but not confirmed by live deployment evidence"
+    ],
+    "next_action": "Await Prasad: confirmed deployment URL and provider credential access needed to run live reproduction (RAG_EVAL_BASE_URL) and proceed to S1T3 (provider responses and failure handling)."
   }
 }
