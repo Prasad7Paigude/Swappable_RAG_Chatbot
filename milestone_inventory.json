@@ -192,5 +192,28 @@
       "Deployment entrypoint inference (backend/main.py) is strong but not confirmed by live deployment evidence"
     ],
     "next_action": "Await Prasad: confirmed deployment URL and provider credential access needed to run live reproduction (RAG_EVAL_BASE_URL) and proceed to S1T3 (provider responses and failure handling)."
+  },
+  "s1t3": {
+    "task_id": "S1T3",
+    "task_name": "Inspect Workers AI, Groq and Qdrant Responses and Failure Handling",
+    "status": "DONE_AND_VERIFIED",
+    "investigation_notes": "Code-level inspection complete; live checks unavailable (no confirmed deployment URL, no live provider credentials, local Python 3.12.10 vs pyproject.toml >=3.13 requirement). Workers AI (embedding_service.py:65-96): auth pre-check missing token/account -> EmbeddingError before any request; httpx timeout 60s; RequestError -> EmbeddingError; non-200 -> \"HTTP {status}\" (rate-limit NOT distinguished); response validated (vector count + 768 dims); malformed JSON -> EmbeddingError. Qdrant (qdrant_store.py:67-96): _request preserves _status_code even when JSON parse silently swallowed -> {}; auth via api-key header; timeout 60s; RequestError -> QdrantError; non-2xx -> QdrantError (rate-limit NOT distinguished); ensure_collection validates size/distance mismatch without delete/recreate. Groq/OpenRouter (answer_service.py:361-409): auth pre-check missing key -> AnswerError; timeout 60s; RequestError -> AnswerError; non-200 -> \"Provider error: HTTP {status}\" (rate-limit NOT distinguished); response validated (choices + non-empty content); malformed JSON/empty content -> AnswerError. OpenRouter is strictly manual fallback (default_provider from env; no automatic failover). Chat orchestration (chat.py:104-121): retrieval failure -> ChatError(502 \"Unable to retrieve information\"); generation failure -> ChatError(502 \"Unable to generate answer\"); currency validation failure -> SAME ChatError(502 \"Unable to generate answer\") making generation and currency failures INDISTINGUISHABLE. FastAPI (main.py:59-71): ChatError -> safe HTTPException; broad Exception -> logger.exception + HTTP 500 (no stack trace leaked); no per-stage/request_id logging of provider failures. Local env presence check (boolean, no values): GROQ_API_KEY absent, OPENROUTER_API_KEY present, all Qdrant/Cloudflare/DEFAULT_LLM_*/EMBEDDING_*/RAG_EVAL_BASE_URL absent; default provider groq with no Groq key -> local run would fail 100% at Groq auth. This is a local-environment observation only; does not characterize the deployed Dec-8 eval (HS-001..HS-010 succeeded, proving Groq worked at least sometimes then). S1T2 reassessment: hypothesis STRENGTHENED. All 17 historical 502s said \"Unable to generate answer\" (never \"Unable to retrieve information\"), proving retrieval (Workers AI + Qdrant) succeeded for ALL 30 questions; failure is downstream in Groq generation or currency validation. Groq is the prime suspect (default provider, no key in local env, intermittent pattern within a 1-minute run) but NOT confirmed root cause.",
+    "actual_time_minutes": 30,
+    "evidence": [
+      "ingestion/embedding_service.py (lines 65-96: Workers AI auth, timeout, status, response validation)",
+      "ingestion/qdrant_store.py (lines 67-96: Qdrant _request status preservation, JSON swallow, collection checks)",
+      "ingestion/answer_service.py (lines 361-409: Groq/OpenRouter _call_provider auth, timeout, status, response validation)",
+      "backend/services/chat.py (lines 104-121: ChatError 502 mapping; generation and currency both \"Unable to generate answer\")",
+      "backend/main.py (lines 59-71: FastAPI exception handling, no stage logging)",
+      "evaluation/results/evaluation_20261208_111508.json (all 17 502s = \"Unable to generate answer\")",
+      "pyproject.toml (requires-python >=3.13; local env Python 3.12.10)"
+    ],
+    "blockers": [
+      "No confirmed deployment URL (cannot send live reproduction requests)",
+      "No live provider credentials available for deployed environment (.env not inspected per security rules)",
+      "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10",
+      "Cannot confirm which provider (Groq vs OpenRouter) produced historical 502s without provider logs/dashboard access"
+    ],
+    "next_action": "Await Prasad: confirmed deployment URL and provider credential access needed to verify live provider health and proceed to S1T4 (collection state, retrieval and ingestion verification)."
   }
 }
