@@ -243,5 +243,29 @@
       "Local Python 3.12.10 vs pyproject.toml >=3.13 (local-run mismatch only)"
     ],
     "next_action": "S1T4 verification complete (direct Qdrant + code-level + bounded live). Evidence sufficient for S1T5 diagnosis/fix plan. Await Prasad authorization for S1T5."
+  },
+  "s1t5": {
+    "task_id": "S1T5",
+    "task_name": "Evidence-backed diagnosis and minimal fix plan",
+    "status": "DONE_AND_VERIFIED",
+    "diagnosis_summary": "All 17 historical HTTP 502s returned {\"detail\":\"Unable to generate answer\"} (never \"Unable to retrieve information\"), proving retrieval (Workers AI + Qdrant) succeeded for all 30 evaluation questions; the failure is downstream in Groq answer-generation or currency-validation, which are indistinguishable because both raise ChatError(502, \"Unable to generate answer\") in backend/services/chat.py:111-121. Qdrant collection home_services verified green, 768-d/Cosine, 193 points. OpenRouter is manual fallback only (no auto-failover). No per-stage/request_id logging of provider failures; rate-limit (429) not distinguished. Exact root cause NOT confirmed — Groq is the leading hypothesis but requires provider logs/dashboard access.",
+    "planned_time_minutes": 30,
+    "actual_time_minutes": 28,
+    "report_path": "S1T5_DIAGNOSIS_502_ERRORS.md",
+    "evidence_references": [
+      "S1T5_DIAGNOSIS_502_ERRORS.md (full diagnosis report)",
+      "backend/services/chat.py:104-121 (ChatError 502 mapping; generation vs currency indistinguishability)",
+      "backend/main.py:59-71 (FastAPI exception handling; no stage logging)",
+      "ingestion/answer_service.py:100-148 (validate_currency_claims); :361-409 (_call_provider)",
+      "ingestion/embedding_service.py:65-96 (Workers AI); ingestion/qdrant_store.py:67-96 (Qdrant)",
+      "evaluation/results/evaluation_20261208_111508.json (17/30 HTTP 502, all \"Unable to generate answer\")",
+      "Qdrant GET /collections/home_services -> 200, 768-d, Cosine, 193 points, green"
+    ],
+    "blockers": [
+      "Exact 502 root cause not confirmed — provider logs/dashboard access required to distinguish Groq generation failure (H1) from currency-validation failure (H2)",
+      "Deployed commit identity unverified (no version header on health response)",
+      "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10"
+    ],
+    "next_action": "Session 2 (Backend reliability and custom-demo enforcement), after Prasad reviews the S1T5 diagnosis and authorizes Session 2."
   }
 }
