@@ -275,6 +275,15 @@ class TestProviderErrors(unittest.TestCase):
             service.generate("q", chunks)
         self.assertIn("groq", str(ctx.exception).lower())
 
+    def test_rate_limited_429_is_distinguishable(self):
+        """HTTP 429 from the provider becomes a distinguishable AnswerError."""
+        self.mock_post.return_value = _make_response(status_code=429)
+        chunks = [_chunk("s1", "a.md", "T", "c")]
+        with self.assertRaises(AnswerError) as ctx:
+            self.service.generate("q", chunks)
+        self.assertIn("rate-limited", str(ctx.exception))
+        self.assertIn("HTTP 429", str(ctx.exception))
+
 
 class TestProviderAndModelSelection(unittest.TestCase):
     def test_default_provider_is_groq(self):

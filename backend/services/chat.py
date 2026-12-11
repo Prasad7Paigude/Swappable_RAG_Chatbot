@@ -11,6 +11,7 @@ all external calls go through the existing service classes.
 
 from __future__ import annotations
 
+import logging
 import os
 import uuid
 from typing import Any, Dict, List, Optional
@@ -28,6 +29,33 @@ from ingestion.qdrant_store import QdrantError, QdrantStore
 from ingestion.retrieval_service import RetrievalError, RetrievalService
 
 MAX_HISTORY = 6
+
+
+def _safe_error_category(exc: BaseException) -> str:
+    """Return a safe error category for logging, never leaking secret text.
+
+    The exception message may contain credentials or upstream internals (for
+    example a test-injected ``QdrantError("API key sk-12345 leaked")``), so we
+    derive a category from it internally and log only the category, never the
+    raw message.
+    """
+    text = str(exc).lower()
+    if "429" in text or "rate-limited" in text or "rate limit" in text:
+        return "rate_limit"
+    if "connection" in text or "timeout" in text or "timed out" in text:
+        return "connection_timeout"
+    if (
+        "api key" in text
+        or "missing api key" in text
+        or "authentication" in text
+        or "unauthorized" in text
+        or "401" in text
+        or "403" in text
+    ):
+        return "authentication"
+    return "upstream_failure"
+
+logger = logging.getLogger(__name__)
 
 
 class ChatError(Exception):
@@ -100,16 +128,31 @@ def handle_chat(
         if answer_service is None:
             answer_service = default_answer
 
+    request_id = str(uuid.uuid4())
+
     # Retrieve only from the resolved business collection (tenant isolation).
     try:
         chunks = retrieval_service.retrieve(message, business_id)
     except (RetrievalError, QdrantError, EmbeddingError) as exc:
+        logger.warning(
+            "chat_failure request_id=%s stage=retrieval error_category=%s",
+            request_id,
+            _safe_error_category(exc),
+        )
         raise ChatError(502, "Unable to retrieve information") from exc
 
     # Generate a grounded answer from retrieved content.
     try:
         generated = answer_service.generate(message, chunks, history=effective_history)
     except AnswerError as exc:
+        provider = getattr(answer_service, "default_provider", None)
+        provider_str = provider if isinstance(provider, str) else "unknown"
+        logger.warning(
+            "chat_failure request_id=%s stage=generation provider=%s error_category=%s",
+            request_id,
+            provider_str,
+            _safe_error_category(exc),
+        )
         raise ChatError(502, "Unable to generate answer") from exc
 
     # Currency validation runs on every generated answer, including
@@ -118,11 +161,15 @@ def handle_chat(
     if not validate_currency_claims(
         generated.answer, chunks
     ):
-        raise ChatError(502, "Unable to generate answer")
+        logger.warning(
+            "chat_failure request_id=%s stage=currency_validation error=validation_failed",
+            request_id,
+        )
+        raise ChatError(502, "Unable to validate answer")
 
     sources = [{"title": title} for title in (generated.sources or [])]
     return {
         "answer": generated.answer,
         "sources": sources,
-        "request_id": str(uuid.uuid4()),
+        "request_id": request_id,
     }

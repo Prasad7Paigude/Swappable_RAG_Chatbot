@@ -176,7 +176,7 @@ class TestHandleChatOrchestration(unittest.TestCase):
         with self.assertRaises(ChatError) as ctx:
             self._call(retrieval_service=retrieval, answer_service=answer)
         self.assertEqual(ctx.exception.status_code, 502)
-        self.assertEqual(ctx.exception.message, "Unable to generate answer")
+        self.assertEqual(ctx.exception.message, "Unable to validate answer")
 
     def test_unsupported_currency_claim_no_misleading_sources(self):
         """Validation failure does not return the rejected answer's sources."""
@@ -237,7 +237,49 @@ class TestHandleChatOrchestration(unittest.TestCase):
         with self.assertRaises(ChatError) as ctx:
             self._call(retrieval_service=retrieval, answer_service=answer)
         self.assertEqual(ctx.exception.status_code, 502)
+        self.assertEqual(ctx.exception.message, "Unable to validate answer")
+
+    def test_currency_and_generation_failures_are_distinguishable(self):
+        """Generation and currency-validation failures use distinct messages."""
+        retrieval = MagicMock()
+        retrieval.retrieve.return_value = [_make_chunk()]
+
+        # Generation failure → "Unable to generate answer".
+        gen_answer = MagicMock()
+        gen_answer.generate.side_effect = AnswerError("provider down")
+        with self.assertRaises(ChatError) as ctx:
+            self._call(retrieval_service=retrieval, answer_service=gen_answer)
+        self.assertEqual(ctx.exception.status_code, 502)
         self.assertEqual(ctx.exception.message, "Unable to generate answer")
+
+        # Currency-validation failure → "Unable to validate answer".
+        cur_answer = MagicMock()
+        cur_answer.generate.return_value = _make_generated(
+            "The tap replacement costs ₹1,499.", ["Pricing"]
+        )
+        with self.assertRaises(ChatError) as ctx:
+            self._call(retrieval_service=retrieval, answer_service=cur_answer)
+        self.assertEqual(ctx.exception.status_code, 502)
+        self.assertEqual(ctx.exception.message, "Unable to validate answer")
+
+    def test_failure_logged_with_stage_and_provider(self):
+        """Failures are logged with stage/provider, without secrets."""
+        retrieval = MagicMock()
+        retrieval.retrieve.return_value = [_make_chunk()]
+        answer = MagicMock()
+        answer.generate.side_effect = AnswerError("provider down")
+        answer.default_provider = "groq"
+
+        with self.assertLogs("backend.services.chat", level="WARNING") as logs:
+            with self.assertRaises(ChatError):
+                self._call(retrieval_service=retrieval, answer_service=answer)
+
+        logged = "\n".join(logs.output)
+        self.assertIn("stage=generation", logged)
+        self.assertIn("provider=groq", logged)
+        self.assertIn("request_id=", logged)
+        self.assertNotIn("sk-", logged)
+        self.assertNotIn("Bearer", logged)
 
 
 class TestChatAPIHTTP(unittest.TestCase):

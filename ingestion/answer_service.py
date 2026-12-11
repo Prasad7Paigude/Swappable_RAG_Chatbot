@@ -391,6 +391,8 @@ class AnswerService:
         except httpx.RequestError as exc:
             raise AnswerError(f"Connection error: {type(exc).__name__}") from exc
 
+        if response.status_code == 429:
+            raise AnswerError("Provider rate-limited: HTTP 429")
         if response.status_code != 200:
             raise AnswerError(f"Provider error: HTTP {response.status_code}")
 

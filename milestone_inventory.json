@@ -267,5 +267,27 @@
       "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10"
     ],
     "next_action": "Session 2 (Backend reliability and custom-demo enforcement), after Prasad reviews the S1T5 diagnosis and authorizes Session 2."
+  },
+  "s2t1": {
+    "task_id": "S2T1",
+    "task_name": "Backend Failure Diagnostics and Minimal Reliability Fixes",
+    "status": "DONE_AND_VERIFIED",
+    "investigation_notes": "Implemented S2T1 reliability/diagnostics fixes per S1T5 fix plan P1-P3. (P1) backend/services/chat.py: currency-validation failure now raises ChatError(502, \"Unable to validate answer\"), distinct from generation failure's ChatError(502, \"Unable to generate answer\"); HTTP 502 preserved for both. (P2) backend/services/chat.py: added sanitized per-stage failure logging (stage, provider where available, safe error category, request_id correlation) via logger.warning; added _safe_error_category() helper that derives a category (rate_limit/connection_timeout/authentication/upstream_failure) internally and logs only the category, never the raw exception message or secrets; request_id generated once at start of handle_chat and correlated across logs and response. (P3) ingestion/answer_service.py _call_provider: HTTP 429 now raises AnswerError(\"Provider rate-limited: HTTP 429\") before the generic non-200 branch, making rate-limiting distinguishable on the Groq generation path via the shared implementation (also covers OpenRouter). Timeout behavior left at 60s; RequestError/timeout already maps through domain error to sanitized ChatError(502) — no retries/backoff/failover added. Added focused regression tests: currency vs generation message distinction, sanitized stage/provider logging (no sk-/Bearer leakage), and HTTP 429 distinguishability. Full suite: 266 tests pass (mocked, no live calls). Exact 502 root cause remains unconfirmed (Groq H1 vs currency-validation H2); provider logs/dashboard access needed. Local run blocked by pyproject.toml >=3.13 vs Python 3.12.10 (local-only, does not affect deployed service).",
+    "planned_time_minutes": 50,
+    "actual_time_minutes": 45,
+    "report_path": "S2T1 (no separate report; changes are code + tests + this tracker record)",
+    "evidence": [
+      "backend/services/chat.py (import logging, logger, _safe_error_category, request_id correlation, sanitized stage logging, distinct currency message)",
+      "ingestion/answer_service.py (_call_provider HTTP 429 -> \"Provider rate-limited: HTTP 429\")",
+      "tests/test_chat_api.py (updated 2 currency tests; added currency/generation distinction + sanitized logging tests)",
+      "tests/test_answer_service.py (added HTTP 429 rate-limited test)",
+      "python -m unittest discover -s tests -> 266 tests, OK"
+    ],
+    "blockers": [
+      "Exact 502 root cause not confirmed — provider logs/dashboard access required to distinguish Groq generation failure (H1) from currency-validation failure (H2)",
+      "Deployed commit identity unverified (no version header on health response)",
+      "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10 (local-only)"
+    ],
+    "next_action": "S2T1 complete. Await Prasad review/approval of this task, then proceed to S2T2 (Session 2 continues)."
   }
 }
