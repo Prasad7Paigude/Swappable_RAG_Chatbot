@@ -104,6 +104,10 @@ A client website embeds the relevant URL with a copy-paste iframe snippet. We wi
 
 **Acceptance:** Expected failures produce safe, distinguishable responses; regression tests for the confirmed failure pass; full test suite green; local and deployed smoke tests pass. Custom-demo enforcement is not implemented and not claimed.
 
+**Confirmed production evidence (S2T3):** Render server logs for commit `bb1d09a` show `chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure` with HTTP 502. The Groq generation stage failed with an upstream error classified as `upstream_failure` (rules out HTTP 429 `rate_limit`, connection/timeout `connection_timeout`, and auth errors `authentication`). The exact upstream failure category remains unknown; with S2T2 deployed, HTTP 5xx responses are logged as `upstream_http_5xx`. Root cause not confirmed — provider logs/dashboard access required. Custom demos remain disabled until this reliability issue has a defensible outcome.
+
+**Session 3 blocking:** Session 3 (grounded answers and refusal quality) is blocked until the Session 2 backend reliability issue (HTTP 502 root cause) has a defensible outcome. Do not proceed to Session 3 until the 502 failure cause is identified and fixed, or until Prasad explicitly authorizes proceeding despite the unresolved issue.
+
 ### **Session 3 — 12 December: Grounded answers and refusal quality**
 
 180 minutes
@@ -327,10 +331,10 @@ Each session follows the same process:
 
 1. I give you a short session plan and the first OpenCode task.
 2. OpenCode inspects before changing anything, states intended files and smallest fix, then executes only that task.
-3. **Every OpenCode prompt will explicitly instruct it to update the shared Excel tracker**, including status, implementation notes, actual time, evidence, blockers and next action.
+3. **Every OpenCode prompt will explicitly instruct it to update the shared progress tracker** (`milestone_inventory.json`), including status, implementation notes, actual time, evidence, blockers and next action. `milestone_inventory.json` is the ONLY progress tracker; do not create or use any Excel workbook or additional tracker.
 4. You review the result and update your own tracker notes/sign-off.
-5. At session end, you upload the latest workbook to this Project's sources.
+5. At session end, `milestone_inventory.json` is the current version of record. Avoid simultaneous edits: OpenCode updates during its work, you reconcile after the task/session.
 6. I review the updated tracker, reconcile the three sets of notes, and return the next session's priorities.
-7. We keep one shared workbook as the source of truth. Avoid simultaneous edits: OpenCode updates during its work, you reconcile after the task/session, and the uploaded copy becomes the current version.
+7. `milestone_inventory.json` is the source of truth. Avoid simultaneous edits: OpenCode updates during its work, you reconcile after the task/session, and the committed copy becomes the current version.
 
 **Done does not mean “the code was written.”** A task is Done only when its expected result has been verified and evidence is recorded.

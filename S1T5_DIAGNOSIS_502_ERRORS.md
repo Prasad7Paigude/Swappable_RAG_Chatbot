@@ -46,12 +46,25 @@ The `POST /api/v1/chat` endpoint returns HTTP 502 when any stage in the retrieva
 
 | # | Hypothesis | Reason | Confidence |
 |---|-----------|--------|------------|
-| H1 | Groq (primary LLM) intermittently fails or rate-limits during the evaluation run, causing `"Unable to generate answer"` | Groq is the default provider; historical run shows intermittent pattern (some questions 200, others 502 within ~1 minute); `"Unable to generate answer"` is the generation-failure message | Medium (leading hypothesis, but **not confirmed**) |
+| H1 | Groq (primary LLM) intermittently fails during generation, causing `"Unable to generate answer"` | **CONFIRMED for at least one request:** Render logs for commit `bb1d09a` show `chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure`. Groq is the default provider; the historical run shows intermittent pattern (some questions 200, others 502 within ~1 minute). | **Confirmed** (production log evidence) |
 | H2 | Currency validation (`validate_currency_claims`) rejects some generated answers, producing `"Unable to generate answer"` | Currency validation maps to the same 502 message; runs on every answer including refusals | Low-Medium — cannot explain the intermittent within-run pattern as well as H1, and is deterministic per question |
 | H3 | Workers AI embedding or Qdrant search intermittently fails | Would produce `"Unable to retrieve information"`, not the observed message — **inconsistent with C1** | Low — effectively ruled out by C1/C2 |
 | H4 | OpenRouter fallback is being used and failing | No automatic failover exists (C8); `DEFAULT_LLM_PROVIDER` defaults to `groq` | Low — only relevant if env explicitly set to openrouter |
 
-**No exact root cause is confirmed.** Direct provider evidence (Render/Qdrant/Workers AI/Groq logs or dashboard) is required to distinguish H1 from H2.
+**Confirmed production evidence:** Render server logs for deployed commit `bb1d09a` (which includes S2T1 and S2T2 changes) show:
+
+```
+chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure
+INFO: ... "POST /api/v1/chat HTTP/1.1" 502 Bad Gateway
+```
+
+This confirms:
+- The failing stage is **generation** (LLM answer generation via `answer_service.generate()`), not retrieval and not currency validation.
+- The provider is **Groq** (the default provider), not OpenRouter.
+- The backend classified the failure as `upstream_failure`, meaning it was NOT HTTP 429 (would be `rate_limit`), NOT a connection/timeout (would be `connection_timeout`), and NOT an auth error (would be `authentication`). It is most likely an HTTP 5xx response from Groq or a provider response/parsing failure.
+- The **exact underlying upstream failure category remains unknown** — `upstream_failure` does not distinguish HTTP 502 vs 503 vs 504 vs invalid JSON vs empty content. With S2T2 deployed, HTTP 5xx responses are now logged as `upstream_http_5xx` (see code change in `backend/services/chat.py`), so future failures will be more precisely classified.
+
+Direct provider evidence (Render/Qdrant/Workers AI/Groq logs or dashboard) is required to narrow down the exact upstream failure category beyond `upstream_failure`.
 
 ---
 
@@ -59,10 +72,10 @@ The `POST /api/v1/chat` endpoint returns HTTP 502 when any stage in the retrieva
 
 | # | Question | Evidence needed |
 |---|----------|-----------------|
-| U1 | Which provider produced the historical 502s: Groq or OpenRouter? | Deployed `DEFAULT_LLM_PROVIDER` value + provider logs/dashboard |
-| U2 | Is Groq rate-limiting or hard-failing? (HTTP 429 vs 5xx vs timeout) | Groq dashboard/logs or a captured failed upstream response |
-| U3 | Does currency validation actually reject any answers, or is it only generation failing? | Distinguish generation vs currency failure stages in logging |
-| U4 | What is the exact deployed commit identity? | Render deployment metadata / version header |
+| U1 | Which provider produced the historical 502s: Groq or OpenRouter? | **Resolved:** Production logs confirm `provider=groq` for request `bc99f23e-440b-4d18-b638-054c47be9280`. |
+| U2 | Is Groq rate-limiting or hard-failing? (HTTP 429 vs 5xx vs timeout) | Production log shows `error_category=upstream_failure`, which rules out HTTP 429 (`rate_limit`), timeouts (`connection_timeout`), and auth errors (`authentication`). Most likely an HTTP 5xx response or a provider response/parsing failure. Render/Groq dashboard logs needed to identify the exact status code. With S2T2 deployed, future 5xx failures will be logged as `upstream_http_5xx`. |
+| U3 | Does currency validation actually reject any answers, or is it only generation failing? | After S2T1, currency-validation failures produce `"Unable to validate answer"` (distinct from `"Unable to generate answer"`). Production log shows generation-stage failure for `bc99f23e-440b-4d18-b638-054c47be9280`. |
+| U4 | What is the exact deployed commit identity? | **Confirmed:** `bb1d09a` (includes S2T1 and S2T2 changes). |
 | U5 | Is the local Python 3.12.10 vs `pyproject.toml >=3.13` mismatch a deployment risk? | Confirm deployed Render runtime version |
 
 ---
@@ -148,12 +161,11 @@ Per the Final execution plan, Session 2 scope is: fix confirmed backend failures
 
 ## 8. Explicit limitations of this investigation
 
-- **Exact 502 root cause is NOT confirmed.** Groq (H1) is the leading hypothesis but rests on inference, not a captured failed upstream response. Provider logs/dashboard access is required.
-- **Currency validation vs generation** cannot be distinguished from historical error detail alone (C4).
-- **Deployed commit identity** is unverified (no version header on health response).
+- **Exact upstream failure category is NOT confirmed.** Production logs confirm `stage=generation provider=groq error_category=upstream_failure` for request `bc99f23e-440b-4d18-b638-054c47be9280`. `upstream_failure` rules out HTTP 429 (`rate_limit`), connection/timeout (`connection_timeout`), and auth errors (`authentication`), but does not distinguish HTTP 502 vs 503 vs 504 vs provider response/parsing failures (invalid JSON, no choices, empty content). With S2T2 deployed, future HTTP 5xx failures will be logged as `upstream_http_5xx`. Render/Groq dashboard logs are needed to narrow down the exact category.
+- **Deployed commit identity is confirmed:** `bb1d09a` (includes S2T1 and S2T2 changes).
 - **Local environment** lacks `GROQ_API_KEY` (and most provider creds); local run blocked by `pyproject.toml >=3.13` vs Python 3.12.10. This is a local-only observation and does not characterize the deployed Dec 8 evaluation (HS-001–HS-010 succeeded, proving Groq worked at least sometimes).
 - **Direct Qdrant verification is now complete** (S1T4 follow-up): collection `home_services` green, 768-d/Cosine, 193 points.
-- All evidence is drawn from source code, the Dec 8 evaluation artifact, 3 bounded live chat requests, and direct read-only Qdrant queries. No live provider calls were made beyond those 3 chat requests.
+- All evidence is drawn from source code, the Dec 8 evaluation artifact, 5 bounded live chat requests, direct read-only Qdrant queries, and Render server logs. No live provider calls were made beyond those 5 chat requests.
 
 ---
 

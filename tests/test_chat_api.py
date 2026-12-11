@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from backend.services.chat import ChatError, _instantiate_services, handle_chat
+from backend.services.chat import ChatError, _instantiate_services, _safe_error_category, handle_chat
 from ingestion.answer_service import AnswerError
 from ingestion.qdrant_store import QdrantError
 
@@ -280,6 +280,35 @@ class TestHandleChatOrchestration(unittest.TestCase):
         self.assertIn("request_id=", logged)
         self.assertNotIn("sk-", logged)
         self.assertNotIn("Bearer", logged)
+
+
+class TestSafeErrorCategory(unittest.TestCase):
+    """Tests for _safe_error_category: status codes exposed, secrets never logged."""
+
+    def test_http_429_is_rate_limit(self):
+        self.assertEqual(_safe_error_category(AnswerError("Provider rate-limited: HTTP 429")), "rate_limit")
+
+    def test_http_502_is_upstream_http_502(self):
+        self.assertEqual(_safe_error_category(AnswerError("Provider error: HTTP 502")), "upstream_http_502")
+
+    def test_http_503_is_upstream_http_503(self):
+        self.assertEqual(_safe_error_category(AnswerError("Provider error: HTTP 503")), "upstream_http_503")
+
+    def test_http_504_is_upstream_http_504(self):
+        self.assertEqual(_safe_error_category(AnswerError("Provider error: HTTP 504")), "upstream_http_504")
+
+    def test_connection_timeout_is_connection_timeout(self):
+        self.assertEqual(_safe_error_category(AnswerError("Connection error: ReadTimeout")), "connection_timeout")
+
+    def test_missing_api_key_is_authentication(self):
+        self.assertEqual(_safe_error_category(AnswerError("Missing API key for provider: groq")), "authentication")
+
+    def test_generic_error_is_upstream_failure(self):
+        self.assertEqual(_safe_error_category(AnswerError("Something unexpected")), "upstream_failure")
+
+    def test_no_secret_leaked_in_category(self):
+        exc = AnswerError("Connection error: API key sk-12345abcdef leaked")
+        self.assertEqual(_safe_error_category(exc), "connection_timeout")
 
 
 class TestChatAPIHTTP(unittest.TestCase):

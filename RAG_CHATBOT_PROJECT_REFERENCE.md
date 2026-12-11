@@ -1210,6 +1210,7 @@ Use platform-native secret management for the deployed Render service. Use a loc
 - The health endpoint (`GET /api/v1/health`) is pinged externally every 10 minutes by cron-job.org to reduce normal inactivity spin-down on Render Free. This keep-alive is not an uptime guarantee: missed pings, Render restarts, deployments, or service failures can still cause downtime.
 - The frontend must keep its own health-check, loading, and retry behavior as a user-facing fallback; the cron ping does not replace it.
 - Test the public deployment from another device and another network before sharing.
+- **Confirmed production finding (S2T3):** Render server logs for commit `bb1d09a` show `chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure` with HTTP 502. The Groq generation stage failed with an upstream error classified as `upstream_failure` (rules out HTTP 429 `rate_limit`, connection/timeout `connection_timeout`, and auth errors `authentication`). The exact upstream failure category (HTTP 5xx vs provider response/parsing failure) remains unknown; with S2T2 deployed, HTTP 5xx responses are logged as `upstream_http_5xx`. Root cause not confirmed — provider logs/dashboard access required.
 
 ## 14.6 Free-tier awareness
 

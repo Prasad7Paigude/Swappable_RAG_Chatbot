@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import uuid
 from typing import Any, Dict, List, Optional
 
@@ -53,6 +54,12 @@ def _safe_error_category(exc: BaseException) -> str:
         or "403" in text
     ):
         return "authentication"
+    # Expose the upstream HTTP status code (for non-2xx provider responses)
+    # so failed requests can be correlated with provider dashboards. Status
+    # codes are not secrets.
+    status_match = re.search(r"http (\d{3})", text)
+    if status_match:
+        return f"upstream_http_{status_match.group(1)}"
     return "upstream_failure"
 
 logger = logging.getLogger(__name__)
