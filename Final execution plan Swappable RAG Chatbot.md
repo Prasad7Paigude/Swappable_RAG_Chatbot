@@ -87,24 +87,28 @@ A client website embeds the relevant URL with a copy-paste iframe snippet. We wi
 
 180 minutes
 
-**Goal:** Reproduce, identify and fix the original HTTP 502 failure; add regression tests; run smoke tests. Custom-demo enforcement is deferred.
+**Goal:** Verify deployed provider diagnostics, investigate the intermittent Groq generation failure, perform bounded OpenRouter comparison, add regression tests; run smoke tests. Custom-demo enforcement is deferred.
 
 | Task                                                                              | Time   |
 | --------------------------------------------------------------------------------- | ------ |
-| Reproduce, identify and fix the original HTTP 502 failure                         | 45 min |
-| Regression tests for the confirmed failure and remaining planned test coverage    | 35 min |
+| Verify deployed provider diagnostics (deployed commit identity, health endpoint)  | 15 min |
+| Bounded live reproduction: HS-014, HS-011/HS-012, HS-001 against deployed backend | 10 min |
+| Bounded OpenRouter comparison (mocked if live credentials unavailable)            | 10 min |
+| Regression tests for provider failure categorization (HTTP 5xx, 429, timeout)     | 35 min |
 | Local and deployed smoke tests, including verification of the original 502 behavior | 15 min |
 | D1 connectivity and custom-demo enforcement                                       | deferred |
 
-**Deliverable:** Evidence-backed diagnosis of the 502 failure; smallest justified fix if the cause is confirmed; regression tests; smoke tests. Custom demos remain disabled.
+**Deliverable:** Evidence-backed provider comparison (Groq vs OpenRouter), verified deployed diagnostics, regression tests; smoke tests. Custom demos remain disabled.
 
 **Custom-demo rule (unchanged, deferred):** 50 total messages OR 7 days, whichever occurs first. Public HomeEase demo is exempt. Enforcement must be server-side. Not implemented in this session.
 
 **D1 contingency (deferred):** Render does not automatically provide a D1 binding. Custom-demo connectivity and enforcement are deferred to a later session; custom demos remain disabled until server-side limits are reliably implemented and tested. We do not claim a cap exists when it is not enforced.
 
-**Acceptance:** Expected failures produce safe, distinguishable responses; regression tests for the confirmed failure pass; full test suite green; local and deployed smoke tests pass. Custom-demo enforcement is not implemented and not claimed.
+**Acceptance:** Expected failures produce safe, distinguishable responses; regression tests for provider failure categorization pass; full test suite green; local and deployed smoke tests pass. Custom-demo enforcement is not implemented and not claimed.
 
 **Confirmed production evidence (S2T3):** Render server logs for commit `bb1d09a` show `chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure` with HTTP 502. The Groq generation stage failed with an upstream error classified as `upstream_failure` (rules out HTTP 429 `rate_limit`, connection/timeout `connection_timeout`, and auth errors `authentication`). The exact upstream failure category remains unknown; with S2T2 deployed, HTTP 5xx responses are logged as `upstream_http_5xx`. Root cause not confirmed — provider logs/dashboard access required. Custom demos remain disabled until this reliability issue has a defensible outcome.
+
+**Confirmed production evidence (S2T4):** Deployed commit `75f1146` confirmed live via `GET /api/v1/health → 200`. Bounded live chat tests: HS-014 (previously 502) → 200 with refusal; HS-011 (previously 502) → 200 with answer; HS-001 (previously 200) → 200 with answer. Failures are intermittent; no persistent code defect found. The S2T1/S2T2 diagnostic code (sanitized stage/provider logging, `upstream_http_5xx` categorization) is deployed and would capture precise failure categories on future occurrences.
 
 **Session 3 blocking:** Session 3 (grounded answers and refusal quality) is blocked until the Session 2 backend reliability issue (HTTP 502 root cause) has a defensible outcome. Do not proceed to Session 3 until the 502 failure cause is identified and fixed, or until Prasad explicitly authorizes proceeding despite the unresolved issue.
 

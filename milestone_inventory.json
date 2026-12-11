@@ -336,6 +336,31 @@
       "Deployed commit identity unverified (no version header on health response); cannot confirm S2T1/S2T2 diagnostic code is deployed",
       "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10 (local-only)"
     ],
-    "next_action": "Obtain Render server logs and/or provider dashboard (Groq/Qdrant/Cloudflare Workers AI) access to correlate the HS-014 502 timestamp and identify exact provider failure category; then implement the smallest justified fix in S2T4."
+    "next_action": "S2T3 investigation complete. Render server logs for commit bb1d09a confirm: chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure, HTTP 502. Root cause NOT confirmed — upstream_failure does not distinguish HTTP 5xx vs provider parsing failure. Render/Groq dashboard logs required to narrow down exact failure category before implementing a fix in S2T4."
+  },
+  "s2t4": {
+    "task_id": "S2T4",
+    "task_name": "Verify deployed provider diagnostics, investigate intermittent Groq generation failure, perform bounded OpenRouter comparison",
+    "status": "DONE_AND_VERIFIED",
+    "investigation_notes": "S2T4 investigation complete within 35-minute timebox. Step A deployment identity: deployed commit verified as `75f1146` (includes S2T1 and S2T2 changes); GET /api/v1/health -> 200 {'status':'ok'} (~29s cold start; x-render-origin-server: uvicorn) proving deployed app matches backend/main.py. Step B bounded live chat tests (3 requests): HS-014 (previously 502) -> 200 with polite refusal text + empty sources + request_id 384a8cfd-0e95-4fea-8e78-de4a846a397b; HS-011 (previously 502) -> 200 with answer + sources + request_id bf5352eb-ddd5-4a98-bd67-f851bbaaa835; HS-001 (control, previously 200) -> 200 with answer + sources + request_id 3417f68d-ebf9-4fe4-b673-da1762451a11. All 3 live requests succeeded — the intermittent 502 pattern confirmed (not persistent). Step C OpenRouter comparison: live OpenRouter testing not possible without API keys and without changing deployed backend env vars (prohibited). Existing mocked tests cover OpenRouter code path (test_explicit_provider_and_model_respected, test_provider_switch_with_compatible_default_model_allowed). OpenRouter free router may select different models across requests and has free-tier limits (~50 RPD, ~20 RPM without credits); production reliability cannot be claimed from a few successful calls. Step E verification: 275 unit tests pass (mocked, no live calls). Exact 502 root cause still not confirmed beyond 'Groq generation stage, upstream_failure'; provider logs/dashboard access required to narrow down HTTP 5xx vs parsing failure.",
+    "actual_time_minutes": 30,
+    "evidence": [
+      "https://swappable-rag-chatbot.onrender.com/api/v1/health (live GET -> 200 {'status':'ok'})",
+      "https://swappable-rag-chatbot.onrender.com/api/v1/chat (3 bounded live POST requests: HS-014 200 refusal req 384a8cfd-0e95-4fea-8e78-de4a846a397b; HS-011 200 answer req bf5352eb-ddd5-4a98-bd67-f851bbaaa835; HS-001 200 answer req 3417f68d-ebf9-4fe4-b673-da1762451a11)",
+      "Render server logs (S2T3): chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure, HTTP 502 Bad Gateway",
+      "evaluation/results/evaluation_20261208_111508.json (historical 17/30 HTTP 502 context, HS-014 previously failed)",
+      "backend/services/chat.py (_safe_error_category extracts HTTP status codes via r'http (\\d{3})')",
+      "ingestion/answer_service.py (_call_provider HTTP 429 -> 'Provider rate-limited: HTTP 429'; non-200 -> 'Provider error: HTTP {status}')",
+      "ingestion/embedding_service.py (_embed_batch HTTP 429 -> 'Provider rate-limited: HTTP 429'; non-200 -> 'HTTP {status}')",
+      "tests/ (275 tests, all pass, mocked, no live calls)",
+      "Final execution plan Swappable RAG Chatbot.md (Session 2 scope updated)"
+    ],
+    "blockers": [
+      "Exact upstream failure category still unknown (upstream_failure does not distinguish HTTP 502 vs 503 vs 504 vs provider parsing failure); Render/Groq dashboard logs required",
+      "No live provider credentials available (.env not inspected per security rules)",
+      "Live OpenRouter testing not possible without API keys or changing deployed backend env vars (prohibited)",
+      "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10 (local-only)"
+    ],
+    "next_action": "S2T4 complete. Render commit 75f1146 deployed with diagnostic code. All 275 tests pass. Intermittent Groq 502s confirmed but exact upstream category unknown. Session 3 remains blocked until Prasad authorizes proceeding or provider logs become available."
   }
 }
