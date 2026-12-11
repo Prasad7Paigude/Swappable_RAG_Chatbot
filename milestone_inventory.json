@@ -312,5 +312,29 @@
       "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10 (local-only)"
     ],
     "next_action": "S2T2 complete. Await Prasad review/approval of this task, then proceed to S2T3 (Inspect Workers AI, Groq and Qdrant responses and failure handling in more detail)."
+  },
+  "s2t3": {
+    "task_id": "S2T3",
+    "task_name": "Reproduce, identify and fix the original HTTP 502 failure",
+    "status": "PARTIALLY_DONE",
+    "investigation_notes": "S2T3 investigation complete within 45-minute timebox. Step A baseline: deployed backend https://swappable-rag-chatbot.onrender.com confirmed live; GET /api/v1/health -> 200 {'status':'ok'} (~22.4s cold start; x-render-origin-server: uvicorn) proving deployed app matches backend/main.py; deployed commit identity NOT verifiable (no version header). Step B reproduction: bounded read-only chat requests against historical failed questions; control HS-001 (previously 200) -> 200 with answer+sources+request_id 17eeab22-28c2-498c-8148-aa2445d759e9; HS-011, HS-012, HS-013 (previously 502) -> all 200 with answers; HS-014 (previously 502) -> REPRODUCED 502 with detail 'Unable to generate answer', no request_id (error response). Step C cause identification: HS-014 502 is downstream of retrieval (message 'Unable to generate answer', never 'Unable to retrieve information') consistent with S1T5 C1/C2. However, exact stage within generation path (generation vs currency validation), exact provider (Groq vs OpenRouter), and exact failure category (HTTP 429 vs timeout vs upstream 5xx vs validation) CANNOT be determined: no access to Render server logs, no provider dashboard/credentials, .env not inspected per security rules, deployed commit identity unconfirmed. The S2T1 sanitized stage/provider logging exists in committed code but may or may not be deployed (commit identity unknown), and Render logs are inaccessible. Step D fix: NONE implemented -- no confirmed root cause, so no speculative change made per task rules. Step E verification: HS-014 reproduced 502; failure persists in deployed backend. No code change justified without confirmed cause.",
+    "actual_time_minutes": 30,
+    "report_path": "S2T3 (no separate report; findings in tracker record and execution plan)",
+    "evidence": [
+      "https://swappable-rag-chatbot.onrender.com/api/v1/health (live GET -> 200 {'status':'ok'})",
+      "https://swappable-rag-chatbot.onrender.com/api/v1/chat (5 bounded live POST requests: HS-001 200 req 17eeab22-28c2-498c-8148-aa2445d759e9; HS-011 200 req d0d79608-1a6d-4d2d-953e-5a4fafd4c91b; HS-012 200 req 5834351d-922c-475f-9981-803ef80c58a6; HS-013 200 req 33240832-18a9-4c3e-96b8-cf4ff20a3ccf; HS-014 502 detail 'Unable to generate answer')",
+      "evaluation/results/evaluation_20261208_111508.json (historical 17/30 HTTP 502 context, HS-014 previously failed)",
+      "backend/services/chat.py (S2T1 ChatError 502 mapping; S2T1 sanitized stage logging)",
+      "ingestion/answer_service.py (S2T1/S2T2 _call_provider HTTP 429 handling)",
+      "ingestion/embedding_service.py (S2T2 _embed_batch HTTP 429 handling)",
+      "Final execution plan Swappable RAG Chatbot.md (Session 2 scope updated: D1/custom-demo deferred)"
+    ],
+    "blockers": [
+      "No access to Render server logs or provider dashboards -- cannot correlate HS-014 request timestamp to server-side logs to identify exact provider/failure category",
+      "No live provider credentials available (.env not inspected per security rules)",
+      "Deployed commit identity unverified (no version header on health response); cannot confirm S2T1/S2T2 diagnostic code is deployed",
+      "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10 (local-only)"
+    ],
+    "next_action": "Obtain Render server logs and/or provider dashboard (Groq/Qdrant/Cloudflare Workers AI) access to correlate the HS-014 502 timestamp and identify exact provider and failure category; then implement the smallest justified fix in S2T4."
   }
 }
