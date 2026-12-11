@@ -346,7 +346,7 @@
     "actual_time_minutes": 30,
     "evidence": [
       "https://swappable-rag-chatbot.onrender.com/api/v1/health (live GET -> 200 {'status':'ok'})",
-      "https://swappable-rag-chatbot.onrender.com/api/v1/chat (3 bounded live POST requests: HS-014 200 refusal req 384a8cfd-0e95-4fea-8e78-de4a846a397b; HS-011 200 answer req bf5352eb-ddd5-4a98-bd67-f851bbaaa835; HS-001 200 answer req 3417f68d-ebf9-4fe4-b673-da1762451a11)",
+      "https://swappable-rag-chatbot.onrender.com/api/v1/chat (4 bounded live POST requests: HS-014 502 'Unable to generate answer' REPRODUCED; HS-011 200 answer req bf5352eb-ddd5-4a98-bd67-f851bbaaa835; HS-001 200 answer req 7010b193-fa0a-40b6-a9e2-2c654d8fc25c; HS-029 200 refusal req 1e05d4f4-8d52-4ffe-80a3-7e6a7e3f5627)",
       "Render server logs (S2T3): chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure, HTTP 502 Bad Gateway",
       "evaluation/results/evaluation_20261208_111508.json (historical 17/30 HTTP 502 context, HS-014 previously failed)",
       "backend/services/chat.py (_safe_error_category extracts HTTP status codes via r'http (\\d{3})')",
