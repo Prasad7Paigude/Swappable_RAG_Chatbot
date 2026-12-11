@@ -289,5 +289,28 @@
       "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10 (local-only)"
     ],
     "next_action": "S2T1 complete. Await Prasad review/approval of this task, then proceed to S2T2 (Session 2 continues)."
+  },
+  "s2t2": {
+    "task_id": "S2T2",
+    "task_name": "Upstream Error Handling, Timeout Verification and Safe Responses",
+    "status": "DONE_AND_VERIFIED",
+    "investigation_notes": "S2T2 verification complete per S1T5 fix plan P3/P4. (A) Exception mapping verified consistent across all four providers: Workers AI -> EmbeddingError, Qdrant -> QdrantError, Groq/OpenRouter -> AnswerError; all map to ChatError(502) in backend/services/chat.py; broad unexpected Exception -> HTTP 500 'Internal server error' in backend/main.py (logged, not swallowed). No silent swallowing; no broad exception handling hiding defects. (B) HTTP 429: Groq/OpenRouter covered via shared _call_provider in ingestion/answer_service.py (S2T1, 'Provider rate-limited: HTTP 429'). Added matching 429 handling to Workers AI ingestion/embedding_service.py _embed_batch ('Provider rate-limited: HTTP 429' before generic non-200), completing P3. Qdrant _request preserves status codes (_status_code) rather than raising; architecture differs from raising providers, so left unchanged to avoid redesign — callers can distinguish 429 via status. (C) Timeout: all providers use timeout=self.timeout (default 60s); httpx.RequestError (includes connect/read timeouts) maps to domain error -> sanitized ChatError(502). Left at 60s unchanged (no concrete evidence of a timeout problem). No retries/backoff/failover added. (D) Safe responses: chat.py maps ChatError -> HTTPException(exc.status_code, exc.message); main.py broad Exception -> logger.exception + HTTP 500 generic. No API keys, raw bodies, stack traces, prompts, or retrieved content leak to clients. request_id correlation (S2T1) preserved. Added focused regression test: ingestion/embedding_service.py test_rate_limited_429_is_distinguishable. Full suite: 267 tests pass (mocked, no live calls). Exact 502 root cause still unconfirmed (Groq H1 vs currency-validation H2); provider logs/dashboard access required.",
+    "planned_time_minutes": 35,
+    "actual_time_minutes": 30,
+    "report_path": "S2T2 (no separate report; changes are code + tests + this tracker record)",
+    "evidence": [
+      "ingestion/embedding_service.py (_embed_batch HTTP 429 -> EmbeddingError 'Provider rate-limited: HTTP 429')",
+      "ingestion/answer_service.py (_call_provider HTTP 429 -> AnswerError 'Provider rate-limited: HTTP 429', covers Groq+OpenRouter)",
+      "backend/services/chat.py (ChatError 502 mapping; _safe_error_category logging; request_id correlation)",
+      "backend/main.py (ChatError -> HTTPException; broad Exception -> HTTP 500 generic)",
+      "tests/test_embedding_service.py (added HTTP 429 rate-limited test)",
+      "python -m unittest discover -s tests -> 267 tests, OK"
+    ],
+    "blockers": [
+      "Exact 502 root cause not confirmed — provider logs/dashboard access required to distinguish Groq generation failure (H1) from currency-validation failure (H2)",
+      "Deployed commit identity unverified (no version header on health response)",
+      "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10 (local-only)"
+    ],
+    "next_action": "S2T2 complete. Await Prasad review/approval of this task, then proceed to S2T3 (Inspect Workers AI, Groq and Qdrant responses and failure handling in more detail)."
   }
 }

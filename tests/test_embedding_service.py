@@ -114,6 +114,14 @@ class TestEmbedBatch(unittest.TestCase):
         with self.assertRaises(EmbeddingError):
             self.service._embed_batch(["hello"])
 
+    def test_rate_limited_429_is_distinguishable(self):
+        """HTTP 429 from Workers AI becomes a distinguishable EmbeddingError."""
+        self.post.response = _make_response(status_code=429)
+        with self.assertRaises(EmbeddingError) as ctx:
+            self.service._embed_batch(["hello"])
+        self.assertIn("rate-limited", str(ctx.exception))
+        self.assertIn("HTTP 429", str(ctx.exception))
+
     def test_malformed_json_raises(self):
         self.post.response = _make_response(exc=ValueError("bad json"))
         with self.assertRaises(EmbeddingError):

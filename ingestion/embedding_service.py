@@ -74,6 +74,8 @@ class EmbeddingService:
             )
         except httpx.RequestError as exc:
             raise EmbeddingError(f"Connection error: {type(exc).__name__}") from exc
+        if response.status_code == 429:
+            raise EmbeddingError("Provider rate-limited: HTTP 429")
         if response.status_code != 200:
             raise EmbeddingError(f"HTTP {response.status_code}")
         try:
