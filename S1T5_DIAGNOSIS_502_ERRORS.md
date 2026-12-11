@@ -39,6 +39,9 @@ The `POST /api/v1/chat` endpoint returns HTTP 502 when any stage in the retrieva
 | C11 | Deployed health endpoint `GET /api/v1/health` → HTTP 200; deployed app matches `backend/main.py` | Live GET to `https://swappable-rag-chatbot.onrender.com/api/v1/health` (S1T4) |
 | C12 | 3 bounded live chat requests all returned HTTP 200 (grounded answers + correct refusal) | Live POST to `.../api/v1/chat` (S1T4) |
 | C13 | 263 unit tests pass (mocked, no live calls); local env lacks `GROQ_API_KEY` so a local default-provider run would fail at Groq auth | `pytest tests/` (S1T1); `os.environ` presence check (S1T3) |
+| C14 | OpenRouter API key rejected by provider | Direct POST to https://openrouter.ai/api/v1/chat/completions returned HTTP 401 "User not found" for both .env value and process environment value; the two values do not match each other | Direct API call (S2T4 follow-up) |
+| C14 | OpenRouter API key rejected by provider | Direct POST to https://openrouter.ai/api/v1/chat/completions returned HTTP 401 "User not found" for both .env value and process environment value; the two values do not match each other | Direct API call (S2T4 follow-up) |
+| C14 | OpenRouter API key rejected by provider | Direct POST to https://openrouter.ai/api/v1/chat/completions returned HTTP 401 "User not found" for both .env value and process environment value; the two values do not match each other | Direct API call (S2T4 follow-up) |
 | C14 | OpenRouter API key rejected by provider (401 "User not found") for both .env and process-environment values; the two values do not match | Direct GET /api/v1/key and POST completions calls in S2T4 follow-up; keys never printed |
 
 ---
