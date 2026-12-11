@@ -39,6 +39,7 @@ The `POST /api/v1/chat` endpoint returns HTTP 502 when any stage in the retrieva
 | C11 | Deployed health endpoint `GET /api/v1/health` → HTTP 200; deployed app matches `backend/main.py` | Live GET to `https://swappable-rag-chatbot.onrender.com/api/v1/health` (S1T4) |
 | C12 | 3 bounded live chat requests all returned HTTP 200 (grounded answers + correct refusal) | Live POST to `.../api/v1/chat` (S1T4) |
 | C13 | 263 unit tests pass (mocked, no live calls); local env lacks `GROQ_API_KEY` so a local default-provider run would fail at Groq auth | `pytest tests/` (S1T1); `os.environ` presence check (S1T3) |
+| C14 | OpenRouter API key rejected by provider (401 "User not found") for both .env and process-environment values; the two values do not match | Direct GET /api/v1/key and POST completions calls in S2T4 follow-up; keys never printed |
 
 ---
 
@@ -49,7 +50,7 @@ The `POST /api/v1/chat` endpoint returns HTTP 502 when any stage in the retrieva
 | H1 | Groq (primary LLM) intermittently fails during generation, causing `"Unable to generate answer"` | **CONFIRMED for at least one request:** Render logs for commit `bb1d09a` show `chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure`. Groq is the default provider; the historical run shows intermittent pattern (some questions 200, others 502 within ~1 minute). | **Confirmed** (production log evidence) |
 | H2 | Currency validation (`validate_currency_claims`) rejects some generated answers, producing `"Unable to generate answer"` | Currency validation maps to the same 502 message; runs on every answer including refusals | Low-Medium — cannot explain the intermittent within-run pattern as well as H1, and is deterministic per question |
 | H3 | Workers AI embedding or Qdrant search intermittently fails | Would produce `"Unable to retrieve information"`, not the observed message — **inconsistent with C1** | Low — effectively ruled out by C1/C2 |
-| H4 | OpenRouter fallback is being used and failing | No automatic failover exists (C8); `DEFAULT_LLM_PROVIDER` defaults to `groq` | Low — only relevant if env explicitly set to openrouter |
+| H4 | OpenRouter fallback key is invalid (401 on direct API call) | Direct POST to OpenRouter chat completions returned HTTP 401 "User not found" for both the .env value and the process environment value of OPENROUTER_API_KEY; the two values do not match each other. No automatic failover exists (C8) | **Confirmed** (direct API call); Render credential not independently verified |
 
 **Confirmed production evidence:** Render server logs for deployed commit `bb1d09a` (which includes S2T1 and S2T2 changes) show:
 

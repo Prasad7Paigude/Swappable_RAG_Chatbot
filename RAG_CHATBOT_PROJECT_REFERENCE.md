@@ -1212,6 +1212,8 @@ Use platform-native secret management for the deployed Render service. Use a loc
 - Test the public deployment from another device and another network before sharing.
 - **Confirmed production finding (S2T3):** Render server logs for commit `bb1d09a` show `chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure` with HTTP 502. The Groq generation stage failed with an upstream error classified as `upstream_failure` (rules out HTTP 429 `rate_limit`, connection/timeout `connection_timeout`, and auth errors `authentication`). The exact upstream failure category (HTTP 5xx vs provider response/parsing failure) remains unknown; with S2T2 deployed, HTTP 5xx responses are logged as `upstream_http_5xx`. Root cause not confirmed — provider logs/dashboard access required.
 
+- **OpenRouter credential finding (S2T4 follow-up):** Direct OpenRouter calls return HTTP 401 "User not found" for both the local `.env` value and the process-environment value of `OPENROUTER_API_KEY`, and those two values do not match each other. The Render-configured credential has not been independently verified. Groq remains primary and OpenRouter remains a manual fallback only; no provider switch is approved.
+
 ## 14.6 Free-tier awareness
 
 - Do not assume free-tier availability is equivalent to an SLA.
