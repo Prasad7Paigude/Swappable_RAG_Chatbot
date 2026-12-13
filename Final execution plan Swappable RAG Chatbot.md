@@ -83,34 +83,36 @@ A client website embeds the relevant URL with a copy-paste iframe snippet. We wi
 
 **Worst-case contingency:** If logs do not expose the cause, add only scoped, sanitized diagnostics. Do not randomly change providers or rewrite the backend.
 
-### **Session 2 — 11 December: Backend reliability**
+### **Session 2 — 11 December: Backend reliability and LLM provider migration**
 
 180 minutes
 
-**Goal:** Verify deployed provider diagnostics, investigate the intermittent Groq generation failure, perform bounded OpenRouter comparison, add regression tests; run smoke tests. Custom-demo enforcement is deferred.
+**Goal:** Verify deployed provider diagnostics, investigate the intermittent Groq generation failure, migrate to Gemini as sole LLM provider, add regression tests; run smoke tests. Custom-demo enforcement is deferred.
 
 | Task                                                                              | Time   |
 | --------------------------------------------------------------------------------- | ------ |
 | Verify deployed provider diagnostics (deployed commit identity, health endpoint)  | 15 min |
 | Bounded live reproduction: HS-014, HS-011/HS-012, HS-001 against deployed backend | 10 min |
-| Bounded OpenRouter comparison (mocked if live credentials unavailable)            | 10 min |
+| Gemini provider migration: replace Groq/OpenRouter with Gemini sole provider      | 45 min |
 | Regression tests for provider failure categorization (HTTP 5xx, 429, timeout)     | 35 min |
 | Local and deployed smoke tests, including verification of the original 502 behavior | 15 min |
 | D1 connectivity and custom-demo enforcement                                       | deferred |
 
-**Deliverable:** Evidence-backed provider comparison (Groq vs OpenRouter), verified deployed diagnostics, regression tests; smoke tests. Custom demos remain disabled.
+**Deliverable:** Gemini as sole active LLM provider, verified deployed diagnostics, regression tests; smoke tests. Custom demos remain disabled.
+
+**Provider decision (approved 13 December 2026):** Groq primary + OpenRouter fallback is superseded by Gemini as the sole active LLM provider. Reason: repeated Groq HTTP 502 failures (intermittent `upstream_failure` in generation stage, root cause unconfirmed without provider dashboard access) and unresolved OpenRouter authentication/configuration problems (HTTP 401 "User not found" for both local key sources). Gemini verified via direct API call: `gemini-3.5-flash-lite` returns HTTP 200 with grounded answers. `gemini-2.5-flash-lite` is unavailable for new users (HTTP 404); Google recommends `gemini-3.5-flash-lite` as replacement. No automatic provider failover. Provider/model configured externally via `GEMINI_API_KEY` and `GEMINI_MODEL`.
 
 **Custom-demo rule (unchanged, deferred):** 50 total messages OR 7 days, whichever occurs first. Public HomeEase demo is exempt. Enforcement must be server-side. Not implemented in this session.
 
 **D1 contingency (deferred):** Render does not automatically provide a D1 binding. Custom-demo connectivity and enforcement are deferred to a later session; custom demos remain disabled until server-side limits are reliably implemented and tested. We do not claim a cap exists when it is not enforced.
 
-**Acceptance:** Expected failures produce safe, distinguishable responses; regression tests for provider failure categorization pass; full test suite green; local and deployed smoke tests pass. Custom-demo enforcement is not implemented and not claimed.
+**Acceptance:** Expected failures produce safe, distinguishable responses; regression tests for provider failure categorization pass; full test suite green; local smoke tests pass. Deployed smoke tests require a new Render deployment (not manually triggered without approval). Custom-demo enforcement is not implemented and not claimed.
 
-**Confirmed production evidence (S2T3):** Render server logs for commit `bb1d09a` show `chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure` with HTTP 502. The Groq generation stage failed with an upstream error classified as `upstream_failure` (rules out HTTP 429 `rate_limit`, connection/timeout `connection_timeout`, and auth errors `authentication`). The exact upstream failure category remains unknown; with S2T2 deployed, HTTP 5xx responses are logged as `upstream_http_5xx`. Root cause not confirmed — provider logs/dashboard access required. Custom demos remain disabled until this reliability issue has a defensible outcome.
+**Confirmed production evidence (S2T3):** Render server logs for commit `bb1d09a` show `chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure` with HTTP 502. The Groq generation stage failed with an upstream error classified as `upstream_failure` (rules out HTTP 429 `rate_limit`, connection/timeout `connection_timeout`, and auth errors `authentication`). The exact upstream failure category remains unknown. Root cause not confirmed — provider logs/dashboard access required. This reliability issue is being addressed by provider migration to Gemini rather than by fixing Groq.
 
-**Confirmed production evidence (S2T4):** Deployed commit `18d43fb` confirmed live via `GET /api/v1/health → 200`. Bounded live chat tests: HS-014 (previously 502) → **502 reproduced again** with "Unable to generate answer"; HS-011 (previously 502) → 200 with answer; HS-001 (previously 200) → 200 with answer; HS-029 (unanswerable) → 200 with proper refusal. Failures are intermittent; no persistent code defect found. OpenRouter live testing attempted: direct `GET /api/v1/key` returned **HTTP 401 "User not found"** — both the local `.env` value and process environment value for `OPENROUTER_API_KEY` are rejected by OpenRouter. The `.env` value and process environment value do not match each other. The S2T1/S2T2 diagnostic code (sanitized stage/provider logging, `upstream_http_5xx` categorization) is deployed and would capture precise failure categories on future occurrences.
+**Confirmed production evidence (S2T4):** Deployed commit `75f1146` confirmed live via `GET /api/v1/health → 200`. Bounded live chat tests: HS-014 → 502 reproduced; HS-011 → 200 with answer; HS-001 → 200 with answer; HS-029 → 200 with proper refusal. Failures are intermittent; no persistent code defect found. OpenRouter live testing: direct `GET /api/v1/key` returned HTTP 401 "User not found" for both local key sources; the two values do not match each other.
 
-**Session 3 blocking:** Session 3 (grounded answers and refusal quality) is blocked until the Session 2 backend reliability issue (HTTP 502 root cause) has a defensible outcome. Do not proceed to Session 3 until the 502 failure cause is identified and fixed, or until Prasad explicitly authorizes proceeding despite the unresolved issue.
+**Session 3 unblocked:** Session 3 (grounded answers and refusal quality) is no longer blocked by the Groq 502 issue, as the Groq provider is being replaced by Gemini. Session 3 can proceed once the Gemini migration is deployed and verified.
 
 ### **Session 3 — 12 December: Grounded answers and refusal quality**
 

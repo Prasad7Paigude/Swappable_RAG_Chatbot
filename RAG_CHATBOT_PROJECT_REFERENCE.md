@@ -112,7 +112,7 @@ The following decisions are **FIXED** for this release.
 | Vector database | Qdrant Cloud Free, one collection per business |
 | Local vector fallback | Qdrant Docker |
 | Embeddings | Cloudflare Workers AI BGE Base, 768 dimensions, CLS pooling |
-| LLM | Groq primary, OpenRouter fallback; provider/model configurable |
+| LLM | Gemini sole active provider; provider/model configurable via GEMINI_API_KEY and GEMINI_MODEL; no automatic failover |
 | Backend hosting | Render Free (FIXED); cron-job.org sends GET /api/v1/health every 10 minutes to prevent inactivity spin-down |
 | Frontend hosting | Cloudflare Pages |
 | Frontend | React + TypeScript + Vite + Tailwind CSS 4 + Motion for React |
@@ -271,8 +271,8 @@ Render-hosted FastAPI backend
    |
    +--> Build grounded prompt with retrieved chunks and metadata
    |
-   +--> Call Groq chat completion API
-   |       OpenRouter is manual-config fallback
+   +--> Call Gemini generateContent API
+   |       No automatic failover
    |
    +--> Validate/format answer and source list
    |
@@ -354,7 +354,7 @@ Reasoning:
 
 **Deployment target:** Render Free.
 
-FastAPI runs on Render as a conventional Python service. Keep dependencies minimal and avoid local ML inference or ingestion inside the chat request path. Use direct HTTPS/REST calls for external services (Workers AI embeddings, Groq completion, Qdrant) where that reduces compatibility risk.
+FastAPI runs on Render as a conventional Python service. Keep dependencies minimal and avoid local ML inference or ingestion inside the chat request path. Use direct HTTPS/REST calls for external services (Workers AI embeddings, Gemini completion, Qdrant) where that reduces compatibility risk.
 
 ## 7.2 RAG framework
 
@@ -422,29 +422,42 @@ Fallback:
 
 ## 7.5 LLM provider
 
-**Primary:** Groq.  
-**Fallback:** OpenRouter free model route.
+**Active:** Gemini (sole active provider).  
+**Superseded:** Groq primary + OpenRouter fallback (decision of 30 Nov 2026 marked SUPERSEDED on 13 December 2026).
 
-Current candidate:
-- Groq model: `openai/gpt-oss-20b`.
-- OpenRouter fallback: `openrouter/free`.
+**Selected model:** `gemini-3.5-flash-lite` (configured via `GEMINI_MODEL` environment variable).
 
-Keep both provider and model in configuration. Do not hardcode the model throughout the codebase.
+**Reason for selection:** `gemini-2.5-flash-lite` was the initial budget-friendly candidate but is unavailable for new users (direct API returns HTTP 404: "no longer available to new users"; Google recommends `gemini-3.5-flash-lite` as replacement). `gemini-3.5-flash-lite` was verified live via direct `generateContent` API call (HTTP 200, grounded answer with citation). It is the lowest-cost suitable Flash-Lite model for text-only RAG question-answering. Not a preview, experimental, or deprecated model.
 
-Previously checked Groq free-tier figures:
-- 30 requests per minute.
-- 1,000 requests per day.
-- 8,000 tokens per minute.
-- 200,000 tokens per day.
-- 131,072 context window for the checked model/account context.
+**Official documentation checked (13 December 2026):**
+- Pricing: https://ai.google.dev/gemini-api/docs/pricing
+- Models: https://ai.google.dev/gemini-api/docs/models
+- Rate limits: https://ai.google.dev/gemini-api/docs/rate-limits
 
-Previously checked OpenRouter free-tier figures:
-- Around 50 requests per day and 20 requests per minute without credits.
-- Free model availability and routing may change.
+**Published pricing (gemini-3.5-flash-lite, Standard tier):**
+- Free tier: Free input and output tokens (content used to improve Google's products — see below)
+- Paid Standard: $0.30 per 1M input tokens, $2.50 per 1M output tokens
+- Context window: 1M tokens
 
-Limits can differ by account, model, and provider policy. Re-check official current limits and the actual account dashboard before public sharing.
+**Free-tier limitations and dynamic quota behavior:**
+- Free tier includes free input and output tokens with generous but undocumented-per-model limits.
+- Rate limits (RPM, TPM, RPD) are project/model-specific and viewable in Google AI Studio; they are not guaranteed and can change.
+- Free-tier content may be used by Google to improve its products.
+- **Confidential prospect or customer information must NOT be sent through the free tier.** Use only public or prospect-supplied non-sensitive information for custom demos.
+- No production reliability or SLA is claimed for the free tier.
 
-No automatic provider failover in the first version. If Groq becomes unavailable, change the configured provider/model manually and verify the fallback. This keeps the first implementation smaller and easier to debug.
+**Configuration:**
+- Provider and model are kept externalized and configurable. Do not hardcode the model throughout the codebase.
+- `GEMINI_API_KEY` authenticates with the Gemini Developer API.
+- `GEMINI_MODEL` selects the model (default: `gemini-3.5-flash-lite`).
+- Only `gemini` is a supported active provider value. Groq and OpenRouter are removed from active runtime configuration.
+- No automatic provider failover, multi-provider routing, or new orchestration layer.
+- If Gemini becomes unavailable, change the configured provider/model manually and verify. This keeps the implementation small and debuggable.
+
+**Integration:**
+- The backend calls the Gemini `generateContent` REST API directly via `httpx` (no full SDK added, keeping dependencies minimal).
+- All Gemini errors are normalized into the existing safe error-handling structure (AnswerError → ChatError → safe HTTP response).
+- No API keys, stack traces, prompts, or retrieved content leak to clients.
 
 ## 7.6 Hosting
 
@@ -1170,8 +1183,7 @@ Expected secret/config names will be finalized in code, but likely include:
 - Render account/service configuration.
 - Workers AI account/token access.
 - Qdrant URL and API key.
-- Groq API key.
-- OpenRouter API key.
+- Gemini API key (GEMINI_API_KEY).
 - D1 binding/configuration.
 
 Use platform-native secret management for the deployed Render service. Use a local untracked environment file for development.
@@ -1268,7 +1280,7 @@ This is a starter structure, not a mandate to build a complex package hierarchy.
 
 Possible categories:
 - LLM provider and model.
-- Groq/OpenRouter API keys.
+- Gemini API key (GEMINI_API_KEY).
 - Workers AI account/token configuration.
 - Qdrant URL and API key.
 - Business-to-collection configuration.
@@ -1314,7 +1326,7 @@ Do not spend this session researching more hosting options.
 | Render setup | 25 min | Create the Render Free web service; initialize the Python/FastAPI project with health route; set secrets |
 | Deploy | 30 min | Deploy the minimal FastAPI health endpoint to Render Free; verify the public `/api/v1/health` endpoint responds |
 | Keep-alive | 20 min | Configure cron-job.org to send `GET /api/v1/health` every 10 minutes; verify successful executions in cron-job.org's execution history |
-| Integrations | 35 min | Test Workers AI embedding, Groq completion, and Qdrant REST connectivity independently |
+| Integrations | 35 min | Test Workers AI embedding, Gemini completion, and Qdrant REST connectivity independently |
 | Configuration | 20 min | Set secrets/config, `.env.example`, safe logs, and verification notes |
 
 **Definition of done (Day 1, early deployment validation):**
@@ -1323,7 +1335,7 @@ Do not spend this session researching more hosting options.
 - cron-job.org is configured to ping the health endpoint every 10 minutes.
 - Successful cron executions are visible in cron-job.org's execution history.
 - Workers AI returns a 768-dimensional vector with CLS pooling.
-- Groq returns a completion.
+- Gemini returns a completion.
 - Qdrant accepts a test operation.
 - No secrets are committed or exposed.
 
@@ -1342,7 +1354,7 @@ The 6 December deadline is unchanged.
 | Document pipeline | 30 min | Load, clean, and chunk documents; preserve source metadata |
 | Embeddings/storage | 35 min | Generate embeddings and upsert to Qdrant |
 | Retrieval | 30 min | Embed query and retrieve relevant chunks |
-| Answering | 25 min | Grounded prompt, Groq generation, source attribution, refusal behavior |
+| Answering | 25 min | Grounded prompt, Gemini generation, source attribution, refusal behavior |
 
 **Definition of done:**
 - Five factual questions are answered correctly with sources.
@@ -1722,7 +1734,7 @@ This is the current record of decisions made during planning. Add new decisions 
 | 30 Nov 2026 | Use Cloudflare Workers AI BGE Base for both document and query embeddings | Avoid local PyTorch/BGE inference in constrained Worker runtime | FIXED |
 | 30 Nov 2026 | Use BGE Base 768-d vectors with CLS pooling | Keep document/query embedding space consistent with model expectations | FIXED |
 | 30 Nov 2026 | Use Qdrant Cloud Free, one collection per business; Qdrant Docker locally | Simple tenant separation and REST integration | FIXED |
-| 30 Nov 2026 | Use Groq primary and OpenRouter fallback, configurable | Free-tier LLM access with a manual fallback | PROVISIONAL |
+| 30 Nov 2026 | Use Groq primary and OpenRouter fallback, configurable | Free-tier LLM access with a manual fallback | SUPERSEDED on 13 Dec 2026 by Gemini-only decision |
 | 30 Nov 2026 | Use Cloudflare Python Workers backend and Cloudflare Pages frontend; Render fallback | Free hosting and early deployment | PROVISIONAL |
 | 30 Nov 2026 | Use D1 for custom-demo message count and expiry | Persistent server-side quota enforcement | FIXED |
 | 30 Nov 2026 | Custom demos expire after 7 days or 50 messages, whichever comes first | Protect free-tier resources | FIXED |
@@ -1732,6 +1744,7 @@ This is the current record of decisions made during planning. Add new decisions 
 | 30 Nov 2026 | Skip a separate broad Cloudflare compatibility-test phase; validate dependencies during implementation | Preserve the limited build window | FIXED |
 | 30 Nov 2026 | Use Qdrant REST and Groq HTTPS initially | Minimize dependency/runtime compatibility risk | FIXED |
 | 1 Dec 2026 | Select Render Free for backend hosting with cron-job.org health pings every 10 minutes | Cloudflare Python Workers setup was blocked by Pyodide environment creation/inspection failures on Windows. Render provides a conventional Python/FastAPI deployment path. The scheduled ping is intended to avoid normal 15-minute inactivity spin-down. | FIXED |
+| 13 Dec 2026 | Replace Groq primary + OpenRouter fallback with Gemini as sole active LLM provider | Repeated Groq HTTP 502 failures (intermittent upstream_failure in generation stage, root cause unconfirmed) and unresolved OpenRouter authentication (HTTP 401 "User not found" for both local key sources). Gemini verified via direct API call: gemini-3.5-flash-lite returns HTTP 200 with grounded answer. gemini-2.5-flash-lite unavailable for new users. No automatic failover. Provider/model externalized via GEMINI_API_KEY and GEMINI_MODEL. | FIXED |
 | 3 Dec 2026 | Day 2 core RAG engine complete; P4 grounded answer generation service | Ingestion pipeline, business-isolated retrieval, and grounded answer generation implemented. P4 answer service in `ingestion/answer_service.py`; tests in `tests/test_answer_service.py` (27 tests); full suite 110 tests passing. Committed as `3aa4ac4` (`feat(rag): add grounded answer generation service`). Next milestone: Day 3 (Section 16.4) — tenant mapping, home-services knowledge base, chat API, deployed end-to-end tests; not started. | FIXED |
 
 ## 22.1 Open decisions

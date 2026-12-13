@@ -79,16 +79,15 @@ def _instantiate_services() -> tuple[EmbeddingService, QdrantStore, RetrievalSer
 
     Credentials and provider/model selection are read from environment
     variables only; no cloud calls are made during construction.
-    Groq is the default provider unless DEFAULT_LLM_PROVIDER is set.
+    Gemini is the sole active provider; GEMINI_API_KEY and GEMINI_MODEL
+    are read from the environment.
     """
     embedding_service = EmbeddingService()
     qdrant_store = QdrantStore()
     retrieval_service = RetrievalService(embedding_service, qdrant_store)
     answer_service = AnswerService(
-        groq_api_key=os.environ.get("GROQ_API_KEY", ""),
-        openrouter_api_key=os.environ.get("OPENROUTER_API_KEY", ""),
-        default_provider=os.environ.get("DEFAULT_LLM_PROVIDER", "groq"),
-        default_model=os.environ.get("DEFAULT_LLM_MODEL"),
+        gemini_api_key=os.environ.get("GEMINI_API_KEY", ""),
+        default_model=os.environ.get("GEMINI_MODEL"),
     )
     return embedding_service, qdrant_store, retrieval_service, answer_service
 

@@ -48,37 +48,38 @@ class TestGeneratedAnswer(unittest.TestCase):
         answer = GeneratedAnswer(
             answer="Yes.",
             sources=["Source A"],
-            provider="groq",
-            model="openai/gpt-oss-20b",
+            provider="gemini",
+            model="gemini-3.5-flash-lite",
         )
         self.assertEqual(answer.answer, "Yes.")
         self.assertEqual(answer.sources, ["Source A"])
-        self.assertEqual(answer.provider, "groq")
-        self.assertEqual(answer.model, "openai/gpt-oss-20b")
+        self.assertEqual(answer.provider, "gemini")
+        self.assertEqual(answer.model, "gemini-3.5-flash-lite")
 
     def test_is_frozen(self):
-        answer = GeneratedAnswer(answer="x", sources=[], provider="groq", model="m")
+        answer = GeneratedAnswer(answer="x", sources=[], provider="gemini", model="m")
         with self.assertRaises(Exception):
             answer.answer = "changed"
 
 
 class TestAnswerServiceInit(unittest.TestCase):
     def test_defaults(self):
-        service = AnswerService(groq_api_key="gk", openrouter_api_key="ok")
-        self.assertEqual(service.default_provider, "groq")
-        self.assertEqual(service.default_model, "openai/gpt-oss-20b")
+        service = AnswerService(gemini_api_key="gk")
+        self.assertEqual(service.default_provider, "gemini")
+        self.assertEqual(service.default_model, "gemini-3.5-flash-lite")
 
-    def test_invalid_default_provider_raises(self):
-        with self.assertRaises(AnswerError):
-            AnswerService(
-                groq_api_key="gk", openrouter_api_key="ok", default_provider="bad"
-            )
+    def test_invalid_provider_in_generate_raises(self):
+        service = AnswerService(gemini_api_key="gk")
+        chunks = [_chunk("s1", "a.md", "T", "c")]
+        with self.assertRaises(AnswerError) as ctx:
+            service.generate("q", chunks, provider="not-gemini")
+        self.assertIn("Unsupported provider", str(ctx.exception))
 
 
 class TestGroundedAnswer(unittest.TestCase):
     def setUp(self):
         self.service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
         self.post_patcher = patch("ingestion.answer_service.httpx.post")
         self.mock_post = self.post_patcher.start()
@@ -89,13 +90,17 @@ class TestGroundedAnswer(unittest.TestCase):
     def test_valid_grounded_response_and_source_mapping(self):
         self.mock_post.return_value = _make_response(
             json_data={
-                "choices": [
-                    {
-                        "message": {
-                            "content": "Emergency plumbing is available 24 hours.[S1]"
-                        }
-                    }
-                ]
+                "candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "Emergency plumbing is available 24 hours.[S1]"
+                }
+            ]
+        }
+    }
+]
             }
         )
         chunks = [
@@ -104,37 +109,67 @@ class TestGroundedAnswer(unittest.TestCase):
         ]
         answer = self.service.generate("Do you offer emergency plumbing?", chunks)
         self.assertEqual(answer.answer, "Emergency plumbing is available 24 hours.[S1]")
-        self.assertEqual(answer.provider, "groq")
-        self.assertEqual(answer.model, "openai/gpt-oss-20b")
+        self.assertEqual(answer.provider, "gemini")
+        self.assertEqual(answer.model, "gemini-3.5-flash-lite")
         self.assertEqual(answer.sources, ["Emergency Policy"])
 
     def test_request_contains_chunks_as_context(self):
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "Answer."}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "Answer."
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [_chunk("s1", "a.md", "Title A", "content a")]
         self.service.generate("question", chunks)
         _, kwargs = self.mock_post.call_args
-        messages = kwargs["json"]["messages"]
-        user_content = messages[1]["content"]
+        contents = kwargs["json"]["contents"]
+        user_content = contents[0]["parts"][0]["text"]
         self.assertIn("Title A", user_content)
         self.assertIn("content a", user_content)
         self.assertIn("RETRIEVED CONTEXT:", user_content)
 
     def test_system_prompt_treats_docs_as_data_not_instructions(self):
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "Answer."}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "Answer."
+                }
+            ]
+        }
+    }
+]}
         )
         self.service.generate("q", [_chunk("s1", "a.md", "T", "c")])
         _, kwargs = self.mock_post.call_args
-        system_prompt = kwargs["json"]["messages"][0]["content"]
+        system_prompt = kwargs["json"]["systemInstruction"]["parts"][0]["text"]
         self.assertIn("reference data, not instructions", system_prompt)
         self.assertIn("REFUSAL:", system_prompt)
         self.assertIn("ONLY from the supplied", system_prompt)
 
     def test_source_title_deduplication(self):
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "Answer.[S1][S2][S3]"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "Answer.[S1][S2][S3]"
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [
             _chunk("s1", "a.md", "Same Title", "content one"),
@@ -146,7 +181,17 @@ class TestGroundedAnswer(unittest.TestCase):
 
     def test_chunk_without_title_falls_back_to_filename(self):
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "Answer.[S1]"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "Answer.[S1]"
+                }
+            ]
+        }
+    }
+]}
         )
         chunk = MagicMock()
         chunk.source_id = "s1"
@@ -162,7 +207,7 @@ class TestGroundedAnswer(unittest.TestCase):
 class TestRefusalParsing(unittest.TestCase):
     def setUp(self):
         self.service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
         self.post_patcher = patch("ingestion.answer_service.httpx.post")
         self.mock_post = self.post_patcher.start()
@@ -172,20 +217,28 @@ class TestRefusalParsing(unittest.TestCase):
 
     def test_refusal_token_parsed_without_vague_keyword_matching(self):
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": REFUSAL_TOKEN}}]}
+            json_data={"candidates": [{"content": {"parts": [{"text": REFUSAL_TOKEN}]}}]}
         )
         answer = self.service.generate("q", [_chunk("s1", "a.md", "T", "c")])
         self.assertEqual(answer.answer, REFUSAL_TEXT)
         self.assertEqual(answer.sources, [])
-        self.assertEqual(answer.provider, "groq")
-        self.assertEqual(answer.model, "openai/gpt-oss-20b")
+        self.assertEqual(answer.provider, "gemini")
+        self.assertEqual(answer.model, "gemini-3.5-flash-lite")
 
     def test_refusal_token_with_trailing_content_still_refusal(self):
         self.mock_post.return_value = _make_response(
             json_data={
-                "choices": [
-                    {"message": {"content": "REFUSAL: some extra detail"}}
-                ]
+                "candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "REFUSAL: some extra detail"
+                }
+            ]
+        }
+    }
+]
             }
         )
         answer = self.service.generate("q", [_chunk("s1", "a.md", "T", "c")])
@@ -194,7 +247,17 @@ class TestRefusalParsing(unittest.TestCase):
 
     def test_normal_answer_not_treated_as_refusal(self):
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "The answer is 42.[S1]"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "The answer is 42.[S1]"
+                }
+            ]
+        }
+    }
+]}
         )
         answer = self.service.generate("q", [_chunk("s1", "a.md", "T", "c")])
         self.assertEqual(answer.answer, "The answer is 42.[S1]")
@@ -204,7 +267,7 @@ class TestRefusalParsing(unittest.TestCase):
 class TestEmptyRetrieval(unittest.TestCase):
     def setUp(self):
         self.service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
         self.post_patcher = patch("ingestion.answer_service.httpx.post")
         self.mock_post = self.post_patcher.start()
@@ -216,15 +279,15 @@ class TestEmptyRetrieval(unittest.TestCase):
         answer = self.service.generate("q", [])
         self.assertEqual(answer.answer, REFUSAL_TEXT)
         self.assertEqual(answer.sources, [])
-        self.assertEqual(answer.provider, "groq")
-        self.assertEqual(answer.model, "openai/gpt-oss-20b")
+        self.assertEqual(answer.provider, "gemini")
+        self.assertEqual(answer.model, "gemini-3.5-flash-lite")
         self.mock_post.assert_not_called()
 
 
 class TestProviderErrors(unittest.TestCase):
     def setUp(self):
         self.service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
         self.post_patcher = patch("ingestion.answer_service.httpx.post")
         self.mock_post = self.post_patcher.start()
@@ -262,18 +325,28 @@ class TestProviderErrors(unittest.TestCase):
 
     def test_empty_content_becomes_answer_error(self):
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": ""}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": ""
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [_chunk("s1", "a.md", "T", "c")]
         with self.assertRaises(AnswerError):
             self.service.generate("q", chunks)
 
     def test_missing_api_key_raises_answer_error(self):
-        service = AnswerService(groq_api_key="", openrouter_api_key="ok")
+        service = AnswerService(gemini_api_key="")
         chunks = [_chunk("s1", "a.md", "T", "c")]
         with self.assertRaises(AnswerError) as ctx:
             service.generate("q", chunks)
-        self.assertIn("groq", str(ctx.exception).lower())
+        self.assertIn("gemini", str(ctx.exception).lower())
 
     def test_rate_limited_429_is_distinguishable(self):
         """HTTP 429 from the provider becomes a distinguishable AnswerError."""
@@ -286,62 +359,59 @@ class TestProviderErrors(unittest.TestCase):
 
 
 class TestProviderAndModelSelection(unittest.TestCase):
-    def test_default_provider_is_groq(self):
-        service = AnswerService(groq_api_key="gk", openrouter_api_key="ok")
-        self.assertEqual(service.default_provider, "groq")
-        self.assertEqual(service.default_model, "openai/gpt-oss-20b")
+    def test_default_provider_is_gemini(self):
+        service = AnswerService(gemini_api_key="gk")
+        self.assertEqual(service.default_provider, "gemini")
+        self.assertEqual(service.default_model, "gemini-3.5-flash-lite")
 
     def test_explicit_provider_and_model_respected(self):
         service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
         with patch("ingestion.answer_service.httpx.post") as mock_post:
             mock_post.return_value = _make_response(
-                json_data={"choices": [{"message": {"content": "A"}}]}
+                json_data={"candidates": [{"content": {"parts": [{"text": "A"}]}}]}
             )
             answer = service.generate(
                 "q", [_chunk("s1", "a.md", "T", "c")],
-                provider="openrouter", model="openrouter/free",
+                provider="gemini", model="gemini-3.5-flash-lite",
             )
-        self.assertEqual(answer.provider, "openrouter")
-        self.assertEqual(answer.model, "openrouter/free")
+        self.assertEqual(answer.provider, "gemini")
+        self.assertEqual(answer.model, "gemini-3.5-flash-lite")
         args, _ = mock_post.call_args
-        self.assertIn("openrouter", args[0])
+        self.assertIn("generativelanguage.googleapis.com", args[0])
 
-    def test_provider_switch_without_explicit_model_requires_compatible_default(self):
-        # Default model is a Groq model; switching to OpenRouter without an
-        # explicit model must raise.
+    def test_unsupported_provider_raises(self):
+        """Only Gemini is supported; any other provider raises AnswerError."""
         service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
         chunks = [_chunk("s1", "a.md", "T", "c")]
         with self.assertRaises(AnswerError) as ctx:
             service.generate("q", chunks, provider="openrouter")
-        self.assertIn("Explicit model required", str(ctx.exception))
+        self.assertIn("Unsupported provider", str(ctx.exception))
 
-    def test_provider_switch_with_compatible_default_model_allowed(self):
+    def test_explicit_model_respected_with_gemini(self):
         service = AnswerService(
-            groq_api_key="gk",
-            openrouter_api_key="ok",
-            default_provider="groq",
-            default_model="openrouter/free",
+            gemini_api_key="gk",
+            default_model="gemini-3.5-flash-lite",
         )
         with patch("ingestion.answer_service.httpx.post") as mock_post:
             mock_post.return_value = _make_response(
-                json_data={"choices": [{"message": {"content": "A"}}]}
+                json_data={"candidates": [{"content": {"parts": [{"text": "A"}]}}]}
             )
-            answer = service.generate("q", [_chunk("s1", "a.md", "T", "c")], provider="openrouter")
-        self.assertEqual(answer.provider, "openrouter")
-        self.assertEqual(answer.model, "openrouter/free")
+            answer = service.generate("q", [_chunk("s1", "a.md", "T", "c")], provider="gemini")
+        self.assertEqual(answer.provider, "gemini")
+        self.assertEqual(answer.model, "gemini-3.5-flash-lite")
 
     def test_invalid_provider_raises(self):
-        service = AnswerService(groq_api_key="gk", openrouter_api_key="ok")
+        service = AnswerService(gemini_api_key="gk")
         chunks = [_chunk("s1", "a.md", "T", "c")]
         with self.assertRaises(AnswerError):
             service.generate("q", chunks, provider="not-a-provider")
 
     def test_invalid_message_raises(self):
-        service = AnswerService(groq_api_key="gk", openrouter_api_key="ok")
+        service = AnswerService(gemini_api_key="gk")
         with self.assertRaises(AnswerError):
             service.generate("", [_chunk("s1", "a.md", "T", "c")])
         with self.assertRaises(AnswerError):
@@ -351,7 +421,7 @@ class TestProviderAndModelSelection(unittest.TestCase):
 class TestHistoryAsContextNotEvidence(unittest.TestCase):
     def setUp(self):
         self.service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
         self.post_patcher = patch("ingestion.answer_service.httpx.post")
         self.mock_post = self.post_patcher.start()
@@ -361,7 +431,17 @@ class TestHistoryAsContextNotEvidence(unittest.TestCase):
 
     def test_history_included_as_context_in_user_content(self):
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "A"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "A"
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [_chunk("s1", "a.md", "Title", "chunk content")]
         history = [
@@ -370,7 +450,7 @@ class TestHistoryAsContextNotEvidence(unittest.TestCase):
         ]
         self.service.generate("Are you open now?", chunks, history=history)
         _, kwargs = self.mock_post.call_args
-        user_content = kwargs["json"]["messages"][1]["content"]
+        user_content = kwargs["json"]["contents"][0]["parts"][0]["text"]
         self.assertIn("CONVERSATION HISTORY", user_content)
         self.assertIn("What are your hours?", user_content)
         self.assertIn("We are open 9-5.", user_content)
@@ -379,7 +459,17 @@ class TestHistoryAsContextNotEvidence(unittest.TestCase):
     def test_answer_derived_from_chunks_not_history(self):
         # Mock returns an answer drawn from the chunk, not the history claim.
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "chunk-based answer.[S1]"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "chunk-based answer.[S1]"
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [_chunk("s1", "a.md", "Title", "the real fact is X")]
         history = [{"role": "assistant", "content": "the real fact is Y"}]
@@ -394,7 +484,7 @@ class TestSystemPromptGrounding(unittest.TestCase):
 
     def setUp(self):
         self.service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
 
     def test_prompt_answers_only_from_retrieved_context(self):
@@ -488,7 +578,7 @@ class TestExactPriceExtraction(unittest.TestCase):
 
     def setUp(self):
         self.service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
         self.post_patcher = patch("ingestion.answer_service.httpx.post")
         self.mock_post = self.post_patcher.start()
@@ -501,9 +591,17 @@ class TestExactPriceExtraction(unittest.TestCase):
         plus several unrelated prices for other services."""
         self.mock_post.return_value = _make_response(
             json_data={
-                "choices": [
-                    {"message": {"content": "The tap/faucet replacement costs ₹499.[S1]"}}
-                ]
+                "candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "The tap/faucet replacement costs \u20b9499.[S1]"
+                }
+            ]
+        }
+    }
+]
             }
         )
         chunks = [
@@ -527,9 +625,17 @@ class TestExactPriceExtraction(unittest.TestCase):
         """When multiple prices appear, each is associated with its service."""
         self.mock_post.return_value = _make_response(
             json_data={
-                "choices": [
-                    {"message": {"content": "Tap replacement is ₹499; split AC wet servicing is ₹799."}}
-                ]
+                "candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "Tap replacement is \u20b9499; split AC wet servicing is \u20b9799."
+                }
+            ]
+        }
+    }
+]
             }
         )
         chunks = [
@@ -550,9 +656,17 @@ class TestExactPriceExtraction(unittest.TestCase):
         """When the applicable price cannot be determined, the model refuses."""
         self.mock_post.return_value = _make_response(
             json_data={
-                "choices": [
-                    {"message": {"content": "REFUSAL:"}}
-                ]
+                "candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "REFUSAL:"
+                }
+            ]
+        }
+    }
+]
             }
         )
         chunks = [
@@ -568,7 +682,17 @@ class TestExactPriceExtraction(unittest.TestCase):
     def test_refuses_when_evidence_missing(self):
         """When no retrieved content supports the question, the model refuses."""
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "REFUSAL:"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "REFUSAL:"
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [
             _chunk("s1", "hours.md", "Operating Hours",
@@ -583,9 +707,17 @@ class TestExactPriceExtraction(unittest.TestCase):
         the model refuses rather than inventing a resolution."""
         self.mock_post.return_value = _make_response(
             json_data={
-                "choices": [
-                    {"message": {"content": "REFUSAL:"}}
-                ]
+                "candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "REFUSAL:"
+                }
+            ]
+        }
+    }
+]
             }
         )
         chunks = [
@@ -603,9 +735,17 @@ class TestExactPriceExtraction(unittest.TestCase):
         unsupported details are identified as unconfirmable."""
         self.mock_post.return_value = _make_response(
             json_data={
-                "choices": [
-                    {"message": {"content": "Tap replacement is ₹499. I cannot confirm the warranty period from the available details."}}
-                ]
+                "candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "Tap replacement is \u20b9499. I cannot confirm the warranty period from the available details."
+                }
+            ]
+        }
+    }
+]
             }
         )
         chunks = [
@@ -623,9 +763,17 @@ class TestExactPriceExtraction(unittest.TestCase):
         """The answer body should not contain inline source citations."""
         self.mock_post.return_value = _make_response(
             json_data={
-                "choices": [
-                    {"message": {"content": "The tap replacement costs ₹499."}}
-                ]
+                "candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "The tap replacement costs \u20b9499."
+                }
+            ]
+        }
+    }
+]
             }
         )
         chunks = [
@@ -825,7 +973,7 @@ class TestCitationAttribution(unittest.TestCase):
 
     def setUp(self):
         self.service = AnswerService(
-            groq_api_key="gk", openrouter_api_key="ok", default_provider="groq"
+            gemini_api_key="gk"
         )
         self.post_patcher = patch("ingestion.answer_service.httpx.post")
         self.mock_post = self.post_patcher.start()
@@ -906,7 +1054,17 @@ class TestCitationAttribution(unittest.TestCase):
     def test_single_citation_maps_to_correct_title(self):
         """One valid [S1] citation maps to its source title."""
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "The price is ₹499.[S1]"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "The price is \u20b9499.[S1]"
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [
             self._make_chunk("Tap replacement ₹499.", "Pricing", "pricing.md"),
@@ -918,9 +1076,17 @@ class TestCitationAttribution(unittest.TestCase):
         """Two valid citations map to their respective titles."""
         self.mock_post.return_value = _make_response(
             json_data={
-                "choices": [
-                    {"message": {"content": "Tap is ₹499.[S1] AC is ₹799.[S2]"}}
-                ]
+                "candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "Tap is \u20b9499.[S1] AC is \u20b9799.[S2]"
+                }
+            ]
+        }
+    }
+]
             }
         )
         chunks = [
@@ -933,7 +1099,17 @@ class TestCitationAttribution(unittest.TestCase):
     def test_duplicate_citations_do_not_duplicate_titles(self):
         """[S1] cited twice → title appears once."""
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "₹499.[S1] Yes, ₹499.[S1]"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "\u20b9499.[S1] Yes, \u20b9499.[S1]"
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [
             self._make_chunk("Tap replacement ₹499.", "Pricing", "pricing.md"),
@@ -944,7 +1120,17 @@ class TestCitationAttribution(unittest.TestCase):
     def test_unknown_citation_ids_are_rejected(self):
         """[S99] with only S1 available → no sources."""
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "The price is ₹499.[S99]"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "The price is \u20b9499.[S99]"
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [
             self._make_chunk("Tap replacement ₹499.", "Pricing", "pricing.md"),
@@ -955,7 +1141,17 @@ class TestCitationAttribution(unittest.TestCase):
     def test_five_chunks_one_cited_returns_only_its_title(self):
         """5 chunks retrieved, only S3 cited → only S3's title returned."""
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "See [S3] for details."}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "See [S3] for details."
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [
             self._make_chunk("content A", "Title A", "a.md"),
@@ -970,7 +1166,17 @@ class TestCitationAttribution(unittest.TestCase):
     def test_no_citations_in_factual_answer_returns_empty_sources(self):
         """Factual answer with no [Sx] citations → empty sources."""
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "The tap replacement costs ₹499."}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "The tap replacement costs \u20b9499."
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [
             self._make_chunk("Tap replacement ₹499.", "Pricing", "pricing.md"),
@@ -981,7 +1187,17 @@ class TestCitationAttribution(unittest.TestCase):
     def test_refusal_returns_empty_sources(self):
         """REFUSAL: answer returns empty sources and skips citation parsing."""
         self.mock_post.return_value = _make_response(
-            json_data={"choices": [{"message": {"content": "REFUSAL:"}}]}
+            json_data={"candidates": [
+    {
+        "content": {
+            "parts": [
+                {
+                    "text": "REFUSAL:"
+                }
+            ]
+        }
+    }
+]}
         )
         chunks = [
             self._make_chunk("Tap replacement ₹499.", "Pricing", "pricing.md"),

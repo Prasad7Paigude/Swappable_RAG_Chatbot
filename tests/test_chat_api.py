@@ -482,29 +482,37 @@ class TestProviderModelConfiguration(unittest.TestCase):
     """Provider/model selection wired from environment variables."""
 
     def test_default_provider_and_model_when_env_absent(self):
-        # With DEFAULT_LLM_* unset, Groq default and its model apply.
+        # With no LLM env vars, Gemini default and its model apply.
         with patch.dict(os.environ, {}, clear=True):
             _, _, _, answer_service = _instantiate_services()
-        self.assertEqual(answer_service.default_provider, "groq")
-        self.assertEqual(answer_service.default_model, "openai/gpt-oss-20b")
+        self.assertEqual(answer_service.default_provider, "gemini")
+        self.assertEqual(answer_service.default_model, "gemini-3.5-flash-lite")
 
-    def test_provider_and_model_read_from_env(self):
+    def test_gemini_model_read_from_env(self):
         with patch.dict(
             os.environ,
             {
-                "DEFAULT_LLM_PROVIDER": "openrouter",
-                "DEFAULT_LLM_MODEL": "openrouter/free",
+                "GEMINI_MODEL": "gemini-3.5-flash-lite",
             },
         ):
             _, _, _, answer_service = _instantiate_services()
-        self.assertEqual(answer_service.default_provider, "openrouter")
-        self.assertEqual(answer_service.default_model, "openrouter/free")
+        self.assertEqual(answer_service.default_provider, "gemini")
+        self.assertEqual(answer_service.default_model, "gemini-3.5-flash-lite")
 
-    def test_invalid_provider_env_raises(self):
-        # Compatibility validation remains intact through env configuration.
-        with patch.dict(os.environ, {"DEFAULT_LLM_PROVIDER": "not-a-provider"}):
-            with self.assertRaises(AnswerError):
-                _instantiate_services()
+    def test_instantiate_services_ignores_legacy_provider_env(self):
+        # Legacy DEFAULT_LLM_PROVIDER is no longer read; Gemini is always used.
+        with patch.dict(
+            os.environ,
+            {
+                "DEFAULT_LLM_PROVIDER": "not-a-provider",
+                "DEFAULT_LLM_MODEL": "something-else",
+                "GROQ_API_KEY": "stale-key",
+                "OPENROUTER_API_KEY": "stale-key",
+            },
+        ):
+            _, _, _, answer_service = _instantiate_services()
+        self.assertEqual(answer_service.default_provider, "gemini")
+        self.assertEqual(answer_service.default_model, "gemini-3.5-flash-lite")
 
 
 if __name__ == "__main__":

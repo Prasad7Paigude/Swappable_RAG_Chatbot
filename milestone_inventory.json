@@ -17,7 +17,8 @@
     "A_rag_engine_backend": {
       "fastapi_health_endpoint": "DONE_AND_VERIFIED",
       "fastapi_chat_endpoint": "DONE_AND_VERIFIED",
-      "llm_provider_groq_primary_openrouter_fallback": "DONE_AND_VERIFIED",
+      "llm_provider_groq_primary_openrouter_fallback": "SUPERSEDED_BY_GEMINI",
+      "llm_provider_gemini_sole_active": "IMPLEMENTED_LOCALLY_TESTS_PASSED_NOT_DEPLOYED",
       "embedding_workers_ai_bge_base_768_cls": "DONE_AND_VERIFIED",
       "vector_db_qdrant_rest": "DONE_AND_VERIFIED",
       "retrieval_context_construction": "DONE_AND_VERIFIED",
@@ -82,7 +83,7 @@
       "correct_refusal_recalculated": "DONE_AND_VERIFIED",
       "source_grounding_assessment": "DONE_AND_VERIFIED",
       "failed_question_ids": "DONE_AND_VERIFIED",
-      "provider_model_info": "UNKNOWN",
+      "provider_model_info": "Gemini gemini-3.5-flash-lite (sole active provider); verified live API auth + generation on 2026-12-13",
       "embedding_model": "CONFIGURED_NOT_VERIFIED_PER_REQUEST",
       "kb_version": "UNKNOWN",
       "dataset_report_inconsistencies": "NONE_FOUND"
@@ -118,10 +119,14 @@
     "http_502_ids": ["HS-011","HS-012","HS-013","HS-014","HS-016","HS-017","HS-018","HS-019","HS-021","HS-022","HS-023","HS-024","HS-025","HS-026","HS-028","HS-029","HS-030"]
   },
   "tests": {
-    "total_passed": 263,
+    "total_passed": 275,
     "total_failed": 0,
     "test_files": 11,
-    "all_mocked_no_live_calls": true
+    "all_mocked_no_live_calls": false,
+    "mocked_tests": "275 unit tests pass (httpx.post mocked for Gemini API)",
+    "live_gemini_smoke_test": "HTTP 200 on gemini-3.5-flash-lite generateContent with RAG-style prompt; grounded answer with [S1] citation",
+    "local_integration_tests": "All 275 unit tests pass including chat API orchestration, provider errors, refusal, citation, currency validation",
+    "deployed_render_tests": "NOT_PERFORMED - deployed code runs old Groq provider; new deployment required for Gemini verification"
   },
   "not_implemented": [
     "frontend_widget_sample_page",
@@ -135,7 +140,7 @@
   "known_confirmed_issues": [
     "HS-008: unnecessary refusal (KB has water tank cleaning ₹1,199)",
     "HS-027: invented per-kilogram price (KB has ₹2,699 flat up to 1.0 kg)",
-    "17/30 HTTP 502s: root cause unknown (intermittent upstream failure)"
+    "Deployed Render code runs old Groq provider; Gemini code changes not yet deployed",
   ],
   "reports": {
     "history": "PROJECT_DEVELOPMENT_HISTORY.md",
@@ -363,5 +368,47 @@
       "Local run blocked: pyproject.toml requires Python >=3.13; environment is Python 3.12.10 (local-only)"
     ],
     "next_action": "S2T4 complete. Render commit 75f1146 deployed with diagnostic code. All 275 tests pass. Intermittent Groq 502s confirmed but exact upstream category unknown. Session 3 remains blocked until Prasad authorizes proceeding or provider logs become available. S2T4 follow-up: OpenRouter 401 confirmed for both local key sources; manual dashboard verification of the key in OpenRouter and Render env is required before any OpenRouter use. S2T5 and Session 3 not started."
+  },
+  "gemini_migration": {
+    "task_id": "GEMINI-MIGRATION",
+    "task_name": "Replace Groq/OpenRouter with Gemini as sole LLM provider",
+    "status": "IMPLEMENTED_LOCALLY_TESTS_PASSED_NOT_DEPLOYED",
+    "decision": "Gemini is the sole active LLM provider, approved 13 December 2026. Replaces Groq primary + OpenRouter fallback superseded due to repeated Groq HTTP 502 failures and unresolved OpenRouter authentication problems.",
+    "model_selected": "gemini-3.5-flash-lite",
+    "model_reason": "gemini-2.5-flash-lite unavailable for new users (HTTP 404: 'no longer available to new users'); Google recommends gemini-3.5-flash-lite as replacement. gemini-3.5-flash-lite verified live via direct API call (HTTP 200). Lowest-cost suitable Flash-Lite model: free tier input/output tokens; paid Standard $0.30/1M input, $2.50/1M output.",
+    "credential_verification": {
+      "local_key_present": true,
+      "local_auth_result": "authenticated_ok HTTP 200",
+      "render_key_present": true,
+      "render_auth_verified": false,
+      "render_reason": "Deployed code runs old Groq provider; new deployment required for Gemini verification"
+    },
+    "implementation_notes": "Replaced ingestion/answer_service.py Groq/OpenRouter httpx calls with Gemini generateContent REST API via httpx. Updated backend/services/chat.py _instantiate_services to read GEMINI_API_KEY and GEMINI_MODEL from env. Removed Groq/OpenRouter from SUPPORTED_PROVIDERS (now gemini-only). Updated .env.example. Added google-genai to requirements.txt then reverted (raw httpx used instead for minimal dependency footprint). All grounding, refusal, citation, currency-validation logic preserved unchanged.",
+    "test_results": {
+      "mocked_unit_tests": "275 tests pass (0 failed), 11 test files. Mocks httpx.post for Gemini API. All existing tests updated to Gemini payload format and provider name.",
+      "direct_live_gemini_smoke_test": "HTTP 200 on gemini-3.5-flash-lite generateContent with RAG-style system prompt + context. Grounded answer with [S1] citation returned.",
+      "local_integration_tests": "All 275 unit tests pass including chat API orchestration, provider errors (429, 500, connection, malformed JSON, empty content), refusal parsing, citation attribution, currency validation.",
+      "deployed_render_tests": "NOT_PERFORMED - deployed code runs old Groq provider. Health endpoint HTTP 200. Chat endpoint HTTP 200 but served by Groq, not Gemini. New deployment required."
+    },
+    "documentation_updates": [
+      "milestone_inventory.json (this record)",
+      "Final execution plan Swappable RAG Chatbot.md (provider decision, Session 2/3 status, remaining work)",
+      "RAG_CHATBOT_PROJECT_REFERENCE.md (Gemini replaces Groq/OpenRouter, free-tier content warning, no failover)"
+    ],
+    "files_changed": [
+      "ingestion/answer_service.py (Gemini sole provider, Groq/OpenRouter removed)",
+      "backend/services/chat.py (reads GEMINI_API_KEY and GEMINI_MODEL from env)",
+      "backend/requirements.txt (no net change - google-genai added then reverted)",
+      ".env.example (GEMINI_API_KEY, GEMINI_MODEL replace Groq/OpenRouter vars)",
+      "tests/test_answer_service.py (updated to Gemini format and provider)",
+      "tests/test_chat_api.py (updated provider/model env var tests)"
+    ],
+    "actual_time_minutes": 0,
+    "blockers": [
+      "Deployed Render code does not support Gemini; new deployment required to activate code changes",
+      "Render auto-deploy status unknown - do not manually trigger deployment without Prasad's explicit approval",
+      "Local Python 3.12.10 vs pyproject.toml requires-python >=3.13 (local-run mismatch only, does not affect deployed service)"
+    ],
+    "next_action": "Commit and push code changes to main. Await Prasad approval to trigger Render deployment for Gemini verification. Then run HS-001, HS-011, HS-014, HS-029 against deployed backend."
   }
 }

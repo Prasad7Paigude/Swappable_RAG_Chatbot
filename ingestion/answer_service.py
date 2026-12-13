@@ -1,43 +1,38 @@
 """Answer generation layer for the swappable RAG chatbot engine.
 
 Builds a grounded prompt from retrieved chunks plus the user message and
-optional conversation history, then calls a configured LLM provider
-(Groq primary, OpenRouter manual fallback) to produce an answer.
+optional conversation history, then calls the Gemini LLM provider to
+produce an answer.
 
 Retrieved chunks are treated as the only factual evidence. Conversation
 history is conversational context, never factual evidence. When evidence
 is insufficient the service returns a polite refusal directing the user
 to contact the business.
+
+Gemini is the sole active LLM provider in this release. Provider and model
+are configured externally through GEMINI_API_KEY and GEMINI_MODEL.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import List, Optional, Sequence
 
 import httpx
-import re
 
 from ingestion.retrieval_service import RetrievedChunk
 
-GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
+GEMINI_API_URL_TEMPLATE = (
+    "https://generativelanguage.googleapis.com/v1/models/{model}:generateContent"
+)
+GEMINI_API_KEY_ENV = "GEMINI_API_KEY"
+GEMINI_MODEL_ENV = "GEMINI_MODEL"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
-SUPPORTED_PROVIDERS = ("groq", "openrouter")
-
-# Default model documented for each provider.
-PROVIDER_DEFAULT_MODELS = {
-    "groq": "openai/gpt-oss-20b",
-    "openrouter": "openrouter/free",
-}
-
-# Models known to be compatible with each provider. Used only to decide
-# whether an explicit model is required when the caller switches provider
-# without supplying one.
-KNOWN_COMPATIBLE_MODELS = {
-    "groq": {"openai/gpt-oss-20b"},
-    "openrouter": {"openrouter/free"},
-}
+# Only Gemini is supported in this release. Kept as a tuple so the
+# interface remains inspectable, but no other provider may be activated.
+SUPPORTED_PROVIDERS = ("gemini",)
 
 # Explicit, machine-detectable refusal convention. The system prompt
 # instructs the model to begin a refusal with this exact token so the
@@ -168,65 +163,35 @@ class GeneratedAnswer:
 
 
 class AnswerService:
-    """Generates grounded answers from retrieved chunks using an LLM."""
+    """Generates grounded answers from retrieved chunks using Gemini."""
 
     def __init__(
         self,
-        groq_api_key: Optional[str] = None,
-        openrouter_api_key: Optional[str] = None,
-        default_provider: str = "groq",
+        gemini_api_key: Optional[str] = None,
         default_model: Optional[str] = None,
         temperature: float = DEFAULT_TEMPERATURE,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         timeout: float = REQUEST_TIMEOUT,
     ) -> None:
-        if default_provider not in SUPPORTED_PROVIDERS:
-            raise AnswerError(f"Unsupported default provider: {default_provider!r}")
-        self.default_provider = default_provider
-        self.default_model = default_model or PROVIDER_DEFAULT_MODELS[default_provider]
+        self.default_model = default_model or DEFAULT_GEMINI_MODEL
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.timeout = timeout
         # Credentials are accepted only from constructor arguments supplied
         # by the caller; they are never read from .env or logged.
-        self._api_keys = {
-            "groq": groq_api_key or "",
-            "openrouter": openrouter_api_key or "",
+        self._api_key = gemini_api_key or ""
+
+    @property
+    def default_provider(self) -> str:
+        return "gemini"
+
+    def _api_url(self, model: str) -> str:
+        return GEMINI_API_URL_TEMPLATE.format(model=model)
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Content-Type": "application/json",
         }
-
-    def _api_key(self, provider: str) -> str:
-        return self._api_keys[provider]
-
-    def _base_url(self, provider: str) -> str:
-        return GROQ_API_URL if provider == "groq" else OPENROUTER_API_URL
-
-    def _resolve_provider_and_model(
-        self, provider: Optional[str], model: Optional[str]
-    ) -> tuple[str, str]:
-        resolved_provider = provider or self.default_provider
-        if resolved_provider not in SUPPORTED_PROVIDERS:
-            raise AnswerError(f"Unsupported provider: {resolved_provider!r}")
-
-        resolved_model = model or self.default_model
-
-        # When the caller switches provider without an explicit model, the
-        # configured default model (chosen for the default provider) may not
-        # be compatible with the new provider. Require an explicit model
-        # unless the default model is known to be compatible.
-        if (
-            model is None
-            and provider is not None
-            and provider != self.default_provider
-            and self.default_model
-            not in KNOWN_COMPATIBLE_MODELS.get(resolved_provider, set())
-        ):
-            raise AnswerError(
-                f"Explicit model required when switching to provider "
-                f"{resolved_provider!r}; configured model "
-                f"{self.default_model!r} is not known compatible."
-            )
-
-        return resolved_provider, resolved_model
 
     def _build_system_prompt(self) -> str:
         return (
@@ -358,33 +323,34 @@ class AnswerService:
                     seen.append(title)
         return seen
 
-    def _call_provider(
-        self,
-        provider: str,
-        model: str,
-        system_prompt: str,
-        user_content: str,
+    def _call_gemini(
+        self, system_prompt: str, user_content: str, model: str
     ) -> str:
-        api_key = self._api_key(provider)
+        """Call the Gemini generateContent API and return the answer text.
+
+        All Gemini/HTTP errors are normalized into AnswerError with messages
+        that match the existing safe error-handling categories so the chat
+        orchestration layer can categorize them without changes.
+        """
+        api_key = self._api_key
         if not api_key:
-            raise AnswerError(f"Missing API key for provider: {provider}")
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
+            raise AnswerError("Missing API key for provider: gemini")
+
+        url = self._api_url(model)
+        params = {"key": api_key}
         payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_content},
-            ],
-            "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_content}]}],
+            "generationConfig": {
+                "temperature": self.temperature,
+                "maxOutputTokens": self.max_tokens,
+            },
         }
         try:
             response = httpx.post(
-                self._base_url(provider),
-                headers=headers,
+                url,
+                params=params,
+                headers=self._headers(),
                 json=payload,
                 timeout=self.timeout,
             )
@@ -401,14 +367,17 @@ class AnswerService:
         except ValueError as exc:
             raise AnswerError("Invalid provider response: not JSON") from exc
 
-        choices = data.get("choices", []) if isinstance(data, dict) else []
-        if not isinstance(choices, list) or not choices:
-            raise AnswerError("Invalid provider response: no choices")
-        message = choices[0].get("message", {}) if isinstance(choices[0], dict) else {}
-        content = message.get("content", "") if isinstance(message, dict) else ""
-        if not isinstance(content, str) or not content.strip():
+        candidates = data.get("candidates", []) if isinstance(data, dict) else []
+        if not isinstance(candidates, list) or not candidates:
+            raise AnswerError("Invalid provider response: no candidates")
+        content_obj = candidates[0].get("content", {}) if isinstance(candidates[0], dict) else {}
+        parts = content_obj.get("parts", []) if isinstance(content_obj, dict) else []
+        if not isinstance(parts, list) or not parts:
+            raise AnswerError("Invalid provider response: no content parts")
+        text = parts[0].get("text", "") if isinstance(parts[0], dict) else ""
+        if not isinstance(text, str) or not text.strip():
             raise AnswerError("Invalid provider response: empty content")
-        return content.strip()
+        return text.strip()
 
     def generate(
         self,
@@ -428,13 +397,19 @@ class AnswerService:
         in the prompt context. The model is instructed to cite them inline.
         After generation, cited IDs are validated against the assigned set and
         mapped to source titles. Unknown or malformed IDs are rejected.
+
+        Only ``provider="gemini"`` (or None) is supported in this release.
+        Any other provider value raises AnswerError.
         """
         if not isinstance(message, str) or not message.strip():
             raise AnswerError("Message must be a non-empty string")
 
-        resolved_provider, resolved_model = self._resolve_provider_and_model(
-            provider, model
-        )
+        # Only Gemini is an active provider in this release.
+        resolved_provider = provider or "gemini"
+        if resolved_provider != "gemini":
+            raise AnswerError(f"Unsupported provider: {resolved_provider!r}")
+
+        resolved_model = model or self.default_model
 
         # Empty retrieval: refuse directly without calling the provider.
         if not chunks:
@@ -451,9 +426,7 @@ class AnswerService:
         system_prompt = self._build_system_prompt()
         user_content = self._build_user_content(message, chunks, history)
 
-        content = self._call_provider(
-            resolved_provider, resolved_model, system_prompt, user_content
-        )
+        content = self._call_gemini(system_prompt, user_content, resolved_model)
 
         # Explicit, machine-detectable refusal convention.
         if content.startswith(REFUSAL_TOKEN):
