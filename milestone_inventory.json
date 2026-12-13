@@ -1,9 +1,9 @@
 {
-  "generated_at_utc": "2026-12-08T00:00:00+00:00",
+  "generated_at_utc": "2026-12-13T00:00:00+00:00",
   "repository": "https://github.com/Prasad7Paigude/Swappable_RAG_Chatbot",
   "branch": "main",
-  "head_commit": "4d92c3f262161c1d47540148ae67a8a478da35f3",
-  "total_commits": 9,
+  "head_commit": "76ea3528aa69fd80ef12e16a8b1b446f517f29e5",
+  "total_commits": 25,
   "hard_limit": "4 sessions x 3 hours = 12 hours max; ends end of Session 4",
   "status_legend": [
     "DONE_AND_VERIFIED",
@@ -140,7 +140,7 @@
   "known_confirmed_issues": [
     "HS-008: unnecessary refusal (KB has water tank cleaning ₹1,199)",
     "HS-027: invented per-kilogram price (KB has ₹2,699 flat up to 1.0 kg)",
-    "Deployed Render code runs old Groq provider; Gemini code changes not yet deployed",
+    "Deployed Render code runs old Groq provider; Gemini code changes not yet deployed"
   ],
   "reports": {
     "history": "PROJECT_DEVELOPMENT_HISTORY.md",
@@ -375,7 +375,7 @@
     "status": "IMPLEMENTED_LOCALLY_TESTS_PASSED_NOT_DEPLOYED",
     "decision": "Gemini is the sole active LLM provider, approved 13 December 2026. Replaces Groq primary + OpenRouter fallback superseded due to repeated Groq HTTP 502 failures and unresolved OpenRouter authentication problems.",
     "model_selected": "gemini-3.5-flash-lite",
-    "model_reason": "gemini-2.5-flash-lite unavailable for new users (HTTP 404: 'no longer available to new users'); Google recommends gemini-3.5-flash-lite as replacement. gemini-3.5-flash-lite verified live via direct API call (HTTP 200). Lowest-cost suitable Flash-Lite model: free tier input/output tokens; paid Standard $0.30/1M input, $2.50/1M output.",
+    "model_reason": "gemini-2.5-flash-lite unavailable for new users (HTTP 404: 'no longer available to new users'); Google recommends gemini-3.5-flash-lite as replacement. gemini-3.5-flash-lite verified live via direct API call (HTTP 200). Selected because it is available to this API project and passed direct live authentication and generation testing. Pricing figures (Standard: $0.30/1M input, $2.50/1M output; free tier: free input/output tokens) verified against official Google documentation on 13 December 2026. No claim made about being the cheapest available Flash-Lite model without direct comparison evidence.",
     "credential_verification": {
       "local_key_present": true,
       "local_auth_result": "authenticated_ok HTTP 200",
@@ -409,6 +409,6 @@
       "Render auto-deploy status unknown - do not manually trigger deployment without Prasad's explicit approval",
       "Local Python 3.12.10 vs pyproject.toml requires-python >=3.13 (local-run mismatch only, does not affect deployed service)"
     ],
-    "next_action": "Commit and push code changes to main. Await Prasad approval to trigger Render deployment for Gemini verification. Then run HS-001, HS-011, HS-014, HS-029 against deployed backend."
+    "next_action": "Await Prasad approval to trigger Render deployment for Gemini verification. After deployment, run HS-001, HS-011, HS-014 (repeat 3x), HS-029 against deployed backend. Session 3 must not begin until production Gemini verification succeeds."
   }
 }

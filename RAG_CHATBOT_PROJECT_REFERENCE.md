@@ -427,7 +427,7 @@ Fallback:
 
 **Selected model:** `gemini-3.5-flash-lite` (configured via `GEMINI_MODEL` environment variable).
 
-**Reason for selection:** `gemini-2.5-flash-lite` was the initial budget-friendly candidate but is unavailable for new users (direct API returns HTTP 404: "no longer available to new users"; Google recommends `gemini-3.5-flash-lite` as replacement). `gemini-3.5-flash-lite` was verified live via direct `generateContent` API call (HTTP 200, grounded answer with citation). It is the lowest-cost suitable Flash-Lite model for text-only RAG question-answering. Not a preview, experimental, or deprecated model.
+**Reason for selection:** `gemini-2.5-flash-lite` was the initial budget-friendly candidate but is unavailable for new users (direct API returns HTTP 404: "no longer available to new users"; Google recommends `gemini-3.5-flash-lite` as replacement). `gemini-3.5-flash-lite` was verified live via direct `generateContent` API call (HTTP 200, grounded answer with citation). Selected because it is available to this API project and passed direct live authentication and generation testing. Pricing figures verified against official Google documentation on 13 December 2026 (Standard: $0.30 per 1M input tokens, $2.50 per 1M output tokens; free tier: free input/output tokens). Not a preview, experimental, or deprecated model. No claim is made about being the cheapest available Flash-Lite model without direct comparison evidence.
 
 **Official documentation checked (13 December 2026):**
 - Pricing: https://ai.google.dev/gemini-api/docs/pricing

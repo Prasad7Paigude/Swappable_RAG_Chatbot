@@ -112,7 +112,7 @@ A client website embeds the relevant URL with a copy-paste iframe snippet. We wi
 
 **Confirmed production evidence (S2T4):** Deployed commit `75f1146` confirmed live via `GET /api/v1/health → 200`. Bounded live chat tests: HS-014 → 502 reproduced; HS-011 → 200 with answer; HS-001 → 200 with answer; HS-029 → 200 with proper refusal. Failures are intermittent; no persistent code defect found. OpenRouter live testing: direct `GET /api/v1/key` returned HTTP 401 "User not found" for both local key sources; the two values do not match each other.
 
-**Session 3 unblocked:** Session 3 (grounded answers and refusal quality) is no longer blocked by the Groq 502 issue, as the Groq provider is being replaced by Gemini. Session 3 can proceed once the Gemini migration is deployed and verified.
+**Session 3 gating:** Session 3 (grounded answers and refusal quality) must NOT begin until the Gemini-compatible code is deployed to Render and verified against live requests (HS-001, HS-011, HS-014 repeated 3x, HS-029). The migration is implemented locally and committed, but production Gemini verification is pending. Do not start Session 3 until deployed Gemini integration succeeds.
 
 ### **Session 3 — 12 December: Grounded answers and refusal quality**
 
