@@ -1025,6 +1025,34 @@ class TestCitationAttribution(unittest.TestCase):
         result = self.service._extract_citations("No sources here.")
         self.assertEqual(result, [])
 
+    def test_extract_citations_comma_separated_group(self):
+        """[S1, S2, S3] → [S1, S2, S3] (comma-separated citation group)."""
+        result = self.service._extract_citations(
+            "The price is ₹499 [S1, S2, S3]."
+        )
+        self.assertEqual(result, ["S1", "S2", "S3"])
+
+    def test_extract_citations_comma_separated_group_with_spaces(self):
+        """[S1, S2 , S3] → [S1, S2, S3] (whitespace around commas tolerated)."""
+        result = self.service._extract_citations(
+            "See [S1, S2 , S3]."
+        )
+        self.assertEqual(result, ["S1", "S2", "S3"])
+
+    def test_extract_citations_mixed_single_and_group(self):
+        """[S1] and [S2, S3] → [S1, S2, S3] (mixed formats)."""
+        result = self.service._extract_citations(
+            "See [S1] and [S2, S3]."
+        )
+        self.assertEqual(result, ["S1", "S2", "S3"])
+
+    def test_extract_citations_comma_group_preserves_order_and_dedup(self):
+        """[S2, S1] [S1] → [S2, S1] (order + dedup across groups)."""
+        result = self.service._extract_citations(
+            "See [S2, S1] and [S1] again."
+        )
+        self.assertEqual(result, ["S2", "S1"])
+
     def test_map_citations_to_sources_rejects_unknown_ids(self):
         """Unknown citation IDs are not mapped to titles."""
         assigned = [("S1", "Title A", "content A"), ("S2", "Title B", "content B")]

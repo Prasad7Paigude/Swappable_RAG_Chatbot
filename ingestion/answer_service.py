@@ -291,16 +291,17 @@ class AnswerService:
     def _extract_citations(self, answer: str) -> list[str]:
         """Extract citation IDs from generated answer text.
 
-        Looks for [S1], [S2], ... patterns. Returns citation IDs in order of
-        first appearance, without duplicates. Unknown or malformed patterns
-        are ignored.
+        Looks for [S1], [S2], ... patterns and comma-separated groups such
+        as [S1, S2, S3]. Returns citation IDs in order of first appearance,
+        without duplicates. Unknown or malformed patterns are ignored.
         """
-        pattern = re.compile(r"\[(S\d+)\]")
+        pattern = re.compile(r"\[(S\d+(?:\s*,\s*S\d+)*)\]")
         seen: list[str] = []
         for match in pattern.finditer(answer):
-            citation_id = match.group(1)
-            if citation_id not in seen:
-                seen.append(citation_id)
+            group = match.group(1)
+            for citation_id in re.findall(r"S\d+", group):
+                if citation_id not in seen:
+                    seen.append(citation_id)
         return seen
 
     def _map_citations_to_sources(

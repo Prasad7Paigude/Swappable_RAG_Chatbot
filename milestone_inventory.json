@@ -385,10 +385,10 @@
     },
     "implementation_notes": "Replaced ingestion/answer_service.py Groq/OpenRouter httpx calls with Gemini generateContent REST API via httpx. Updated backend/services/chat.py _instantiate_services to read GEMINI_API_KEY and GEMINI_MODEL from env. Removed Groq/OpenRouter from SUPPORTED_PROVIDERS (now gemini-only). Updated .env.example. Added google-genai to requirements.txt then reverted (raw httpx used instead for minimal dependency footprint). All grounding, refusal, citation, currency-validation logic preserved unchanged.",
     "test_results": {
-      "mocked_unit_tests": "275 tests pass (0 failed), 11 test files. Mocks httpx.post for Gemini API. All existing tests updated to Gemini payload format and provider name.",
+      "mocked_unit_tests": "279 tests pass (0 failed), 11 test files. Mocks httpx.post for Gemini API. All existing tests updated to Gemini payload format and provider name. Added 4 regression tests for comma-separated citation extraction ([S1, S2, S3] groups, whitespace tolerance, mixed formats, order/dedup).",
       "direct_live_gemini_smoke_test": "HTTP 200 on gemini-3.5-flash-lite generateContent with RAG-style system prompt + context. Grounded answer with [S1] citation returned.",
-      "local_integration_tests": "All 275 unit tests pass including chat API orchestration, provider errors (429, 500, connection, malformed JSON, empty content), refusal parsing, citation attribution, currency validation.",
-      "deployed_render_tests": "NOT_PERFORMED - deployed code runs old Groq provider. Health endpoint HTTP 200. Chat endpoint HTTP 200 but served by Groq, not Gemini. New deployment required."
+      "local_integration_tests": "All 279 unit tests pass including chat API orchestration, provider errors (429, 500, connection, malformed JSON, empty content), refusal parsing, citation attribution (including comma-separated citation groups), currency validation.",
+      "deployed_render_tests": "NOT_PERFORMED - deployed code runs old Groq provider; new deployment required for Gemini verification"
     },
     "documentation_updates": [
       "milestone_inventory.json (this record)",
@@ -410,5 +410,30 @@
       "Local Python 3.12.10 vs pyproject.toml requires-python >=3.13 (local-run mismatch only, does not affect deployed service)"
     ],
     "next_action": "Await Prasad approval to trigger Render deployment for Gemini verification. After deployment, run HS-001, HS-011, HS-014 (repeat 3x), HS-029 against deployed backend. Session 3 must not begin until production Gemini verification succeeds."
+  },
+  "citation_extraction_fix": {
+    "task_id": "CITATION-FIX",
+    "task_name": "Fix citation extraction to support comma-separated [S1, S2, S3] groups",
+    "status": "DONE_AND_VERIFIED",
+    "decision": "Root cause confirmed: _extract_citations regex r\"\\[(S\\d+)\\]\" only matches single citations [S1], not comma-separated groups [S1, S2, S3] output by Gemini. HS-001 production failure (answer contains [S1,S2,S3] but sources=[]) is caused by this bug.",
+    "root_cause": "ingestion/answer_service.py _extract_citations() regex does not match comma-separated citation groups. When Gemini outputs [S1, S2, S3], no citation IDs are extracted, so _map_citations_to_sources returns []. HS-011 passed because it used single [S1] format.",
+    "code_change": "Changed pattern from r\"\\[(S\\d+)\\]\" to r\"\\[(S\\d+(?:\\s*,\\s*S\\d+)*)\\]\" and expanded each match group via re.findall(r\"S\\d+\", group) to extract individual citation IDs. Preserves first-appearance order and deduplication. Malformed patterns (e.g. [X1], [S]) are ignored.",
+    "files_changed": [
+      "ingestion/answer_service.py (_extract_citations regex update)",
+      "tests/test_answer_service.py (4 new regression tests)"
+    ],
+    "regression_tests_added": [
+      "test_extract_citations_comma_separated_group: [S1, S2, S3] → [S1, S2, S3]",
+      "test_extract_citations_comma_separated_group_with_spaces: [S1, S2 , S3] → [S1, S2, S3]",
+      "test_extract_citations_mixed_single_and_group: [S1] and [S2, S3] → [S1, S2, S3]",
+      "test_extract_citations_comma_group_preserves_order_and_dedup: [S2, S1] [S1] → [S2, S1]"
+    ],
+    "test_results": "Full suite: 279 tests pass (275 existing + 4 new), 0 failed, 11 test files. All existing citation tests continue to pass.",
+    "actual_time_minutes": 0,
+    "blockers": [
+      "Fix is committed locally but NOT deployed to Render. Production HS-001 will continue to return sources=[] until commit e0e5083 (or later) is deployed.",
+      "Render deployment requires explicit Prasad approval."
+    ],
+    "next_action": "Commit and push the citation extraction fix. Await Prasad approval to trigger Render deployment. After deployment, re-run HS-001 to confirm sources are non-empty."
   }
 }

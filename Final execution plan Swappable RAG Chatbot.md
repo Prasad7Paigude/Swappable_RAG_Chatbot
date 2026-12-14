@@ -85,34 +85,31 @@ A client website embeds the relevant URL with a copy-paste iframe snippet. We wi
 
 ### **Session 2 — 11 December: Backend reliability and LLM provider migration**
 
-180 minutes
+180 minutes (restored scope per 14 December update)
 
-**Goal:** Verify deployed provider diagnostics, investigate the intermittent Groq generation failure, migrate to Gemini as sole LLM provider, add regression tests; run smoke tests. Custom-demo enforcement is deferred.
+**Goal:** Verify deployed provider diagnostics, investigate and fix the confirmed backend failures (HS-014 retrieval failure, HS-001 citation extraction failure), migrate to Gemini as sole LLM provider, add regression tests, and implement D1/custom-demo enforcement. Run smoke tests.
 
 | Task                                                                              | Time   |
 | --------------------------------------------------------------------------------- | ------ |
-| Verify deployed provider diagnostics (deployed commit identity, health endpoint)  | 15 min |
-| Bounded live reproduction: HS-014, HS-011/HS-012, HS-001 against deployed backend | 10 min |
-| Gemini provider migration: replace Groq/OpenRouter with Gemini sole provider      | 45 min |
-| Regression tests for provider failure categorization (HTTP 5xx, 429, timeout)     | 35 min |
-| Local and deployed smoke tests, including verification of the original 502 behavior | 15 min |
-| D1 connectivity and custom-demo enforcement                                       | deferred |
+| Verify deployed provider diagnostics (deployed commit identity, health endpoint)  | 50 min |
+| Bounded live reproduction: HS-014, HS-011/HS-012, HS-001 against deployed backend | 35 min |
+| Fix confirmed backend failures: citation extraction, HS-014 retrieval             | 45 min |
+| Regression tests for provider failure categorization and citation extraction      | 35 min |
+| D1 connectivity and custom-demo enforcement (server-side cap/expiry)              | 15 min |
 
-**Deliverable:** Gemini as sole active LLM provider, verified deployed diagnostics, regression tests; smoke tests. Custom demos remain disabled.
+**Deliverable:** Gemini as sole active LLM provider, confirmed backend failures fixed, verified deployed diagnostics, regression tests; smoke tests. Custom demos remain disabled until D1 cap/expiry enforcement is implemented and tested.
 
 **Provider decision (approved 13 December 2026):** Groq primary + OpenRouter fallback is superseded by Gemini as the sole active LLM provider. Reason: repeated Groq HTTP 502 failures (intermittent `upstream_failure` in generation stage, root cause unconfirmed without provider dashboard access) and unresolved OpenRouter authentication/configuration problems (HTTP 401 "User not found" for both local key sources). Gemini verified via direct API call: `gemini-3.5-flash-lite` returns HTTP 200 with grounded answers. `gemini-2.5-flash-lite` is unavailable for new users (HTTP 404); Google recommends `gemini-3.5-flash-lite` as replacement. No automatic provider failover. Provider/model configured externally via `GEMINI_API_KEY` and `GEMINI_MODEL`.
-
-**Custom-demo rule (unchanged, deferred):** 50 total messages OR 7 days, whichever occurs first. Public HomeEase demo is exempt. Enforcement must be server-side. Not implemented in this session.
-
-**D1 contingency (deferred):** Render does not automatically provide a D1 binding. Custom-demo connectivity and enforcement are deferred to a later session; custom demos remain disabled until server-side limits are reliably implemented and tested. We do not claim a cap exists when it is not enforced.
-
-**Acceptance:** Expected failures produce safe, distinguishable responses; regression tests for provider failure categorization pass; full test suite green; local smoke tests pass. Deployed smoke tests require a new Render deployment (not manually triggered without approval). Custom-demo enforcement is not implemented and not claimed.
 
 **Confirmed production evidence (S2T3):** Render server logs for commit `bb1d09a` show `chat_failure request_id=bc99f23e-440b-4d18-b638-054c47be9280 stage=generation provider=groq error_category=upstream_failure` with HTTP 502. The Groq generation stage failed with an upstream error classified as `upstream_failure` (rules out HTTP 429 `rate_limit`, connection/timeout `connection_timeout`, and auth errors `authentication`). The exact upstream failure category remains unknown. Root cause not confirmed — provider logs/dashboard access required. This reliability issue is being addressed by provider migration to Gemini rather than by fixing Groq.
 
 **Confirmed production evidence (S2T4):** Deployed commit `75f1146` confirmed live via `GET /api/v1/health → 200`. Bounded live chat tests: HS-014 → 502 reproduced; HS-011 → 200 with answer; HS-001 → 200 with answer; HS-029 → 200 with proper refusal. Failures are intermittent; no persistent code defect found. OpenRouter live testing: direct `GET /api/v1/key` returned HTTP 401 "User not found" for both local key sources; the two values do not match each other.
 
-**Session 3 gating:** Session 3 (grounded answers and refusal quality) must NOT begin until the Gemini-compatible code is deployed to Render and verified against live requests (HS-001, HS-011, HS-014 repeated 3x, HS-029). The migration is implemented locally and committed, but production Gemini verification is pending. Do not start Session 3 until deployed Gemini integration succeeds.
+**Confirmed production evidence (14 December focused validation):** Deployed backend `https://swappable-rag-chatbot.onrender.com` health → HTTP 200 `{"status":"ok"}`. HS-001 → HTTP 200, answer contains ₹499 and `[S1, S2, S3]` inline citations but `sources: []` (citation extraction bug — `_extract_citations` regex does not match comma-separated groups). HS-011 → HTTP 200 with answer + sources (PASS). HS-014 ×3 → HTTP 200 refusals with `sources: []` (retrieval returns zero chunks against production Qdrant despite HE-PRC-004/HE-POL-007 being indexed — deployed code appears to be stale relative to commit `e0e5083`). HS-029 → HTTP 200 proper refusal (PASS). Read-only Qdrant inspection confirms collection `home_services` green, 768-d/Cosine, 193 points, with HE-PRC-004 (6 chunks), HE-POL-007 (6 chunks), HE-PRC-001 (6 chunks) all indexed with full payload metadata. Local HS-014 retrieval returns 5 relevant chunks — confirming local code works and deployed code does not match `e0e5083`.
+
+**Custom-demo rule (unchanged):** 50 total messages OR 7 days, whichever occurs first. Public HomeEase demo is exempt. Enforcement must be server-side. D1 connectivity and custom-demo enforcement are now part of Session 2 scope (restored per 14 December update); custom demos remain disabled until server-side limits are implemented and tested.
+
+**Acceptance:** Expected failures produce safe, distinguishable responses; regression tests for provider failure categorization and citation extraction pass; full test suite green; local smoke tests pass; HS-014 retrieves evidence and answers correctly; HS-001 returns valid source objects. Deployed smoke tests require a new Render deployment (not manually triggered without approval). Custom-demo enforcement is not implemented and not claimed until D1 cap/expiry is built.
 
 ### **Session 3 — 12 December: Grounded answers and refusal quality**
 
